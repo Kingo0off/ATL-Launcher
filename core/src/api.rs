@@ -263,6 +263,11 @@ pub fn png_dims(d: &[u8]) -> Option<(u32, u32)> {
     Some((w, h))
 }
 
+/// GET query parameters are strings; POST JSON may contain actual numbers.
+fn query_u64(p: &Value, key: &str) -> Option<u64> {
+    p.get(key).and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
+}
+
 fn pstr<'a>(p: &'a Value, k: &str) -> Result<&'a str, ApiError> {
     p.get(k)
         .and_then(|v| v.as_str())
@@ -720,7 +725,7 @@ impl Api {
                 Ok(json!({"restarting": true, "version": info.version}))
             }
             "poll" => {
-                let since = p["notice"].as_u64().unwrap_or(0);
+                let since = query_u64(p, "notice").unwrap_or(0);
                 let mut tasks = Map::new();
                 if let Ok(t) = self.run.tasks.lock() {
                     for (k, v) in t.iter() {
@@ -751,7 +756,7 @@ impl Api {
                 match t {
                     None => Ok(json!({"lines": [], "next": 0, "phase": null})),
                     Some(t) => {
-                        let (lines, next) = t.read(p["since"].as_u64().unwrap_or(0) as usize);
+                        let (lines, next) = t.read(query_u64(p, "since").unwrap_or(0) as usize);
                         Ok(json!({"lines": lines, "next": next, "phase": t.phase()}))
                     }
                 }
@@ -1260,4 +1265,42 @@ pub fn clean_ram(v: &Value) -> Result<i64, ApiError> {
 #[allow(dead_code)]
 fn _id_ok(id: &str) -> bool {
     valid_id(id)
+}
+
+#[cfg(test)]
+mod poll_cursor_tests {
+    use super::*;
+
+    #[test]
+    fn get_cursors_deliver_each_notice_and_log_line_once() {
+        let dir = std::env::temp_dir().join(format!("atl-cursor-test-{}", std::process::id()));
+        let api = Api::new(dir);
+        api.run.notice("error", "Игра завершилась с ошибкой");
+
+        let first = api.call("poll", &crate::server::parse_query("notice=0")).unwrap();
+        assert_eq!(first["notices"].as_array().unwrap().len(), 1);
+        let id = first["notice"].as_u64().unwrap();
+        let second = api.call("poll", &crate::server::parse_query(&format!("notice={id}"))).unwrap();
+        assert!(second["notices"].as_array().unwrap().is_empty());
+
+        api.run.notice("error", "Новая ошибка");
+        let next = api.call("poll", &crate::server::parse_query(&format!("notice={id}"))).unwrap();
+        assert_eq!(next["notices"].as_array().unwrap().len(), 1);
+        assert_eq!(next["notices"][0]["text"], "Новая ошибка");
+
+        let task = Arc::new(RunTask::new());
+        task.add("строка 1");
+        task.add("строка 2");
+        api.run.tasks.lock().unwrap().insert("local:pack".into(), task.clone());
+        let first_log = api.call("log", &crate::server::parse_query("key=local%3Apack&since=0")).unwrap();
+        assert_eq!(first_log["lines"].as_array().unwrap().len(), 2);
+        let cursor = first_log["next"].as_u64().unwrap();
+        let empty = api.call("log", &crate::server::parse_query(&format!("key=local%3Apack&since={cursor}"))).unwrap();
+        assert!(empty["lines"].as_array().unwrap().is_empty());
+        task.add("строка 3");
+        let next_log = api.call("log", &crate::server::parse_query(&format!("key=local%3Apack&since={cursor}"))).unwrap();
+        assert_eq!(next_log["lines"], json!(["строка 3"]));
+        let numeric = api.call("log", &json!({"key": "local:pack", "since": 2})).unwrap();
+        assert_eq!(numeric["lines"], json!(["строка 3"]));
+    }
 }
