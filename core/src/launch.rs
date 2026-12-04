@@ -369,6 +369,60 @@ pub struct RunSpec {
     pub ms_client_id: String,
 }
 
+/// Forge profiles ignore their own version JAR, but inherited Minecraft may have another name.
+fn ignore_inherited_client_jar(jvm: &mut [String], loader: &str, client_jar: &Path) {
+    if !loader.eq_ignore_ascii_case("forge") && !loader.eq_ignore_ascii_case("neoforge") {
+        return;
+    }
+    let Some(name) = client_jar.file_name().and_then(|n| n.to_str()).filter(|n| !n.is_empty()) else {
+        return;
+    };
+    for arg in jvm.iter_mut() {
+        if let Some(ignore) = arg.strip_prefix("-DignoreList=") {
+            // Bootstrap matches filename prefixes; preserve all entries from the loader profile.
+            if !ignore.split(',').any(|prefix| !prefix.is_empty() && name.starts_with(prefix)) {
+                if !ignore.is_empty() && !ignore.ends_with(',') {
+                    arg.push(',');
+                }
+                arg.push_str(name);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod forge_client_module_tests {
+    use super::*;
+    #[test]
+    fn inherited_client_is_ignored_without_losing_loader_entries() {
+        let version = json!({"arguments": {"jvm": ["-DignoreList=client-extra,${version_name}.jar"], "game": []}});
+        let mut vars = Map::new();
+        vars.insert("version_name".into(), json!("neoforge-21.1.268"));
+        let (mut jvm, _) = mojang::build_arguments(&version, &vars);
+        ignore_inherited_client_jar(&mut jvm, "neoforge", Path::new("versions/1.21.1/1.21.1.jar"));
+        assert_eq!(jvm[0], "-DignoreList=client-extra,neoforge-21.1.268.jar,1.21.1.jar");
+        ignore_inherited_client_jar(&mut jvm, "neoforge", Path::new("versions/1.21.1/1.21.1.jar"));
+        assert_eq!(jvm[0], "-DignoreList=client-extra,neoforge-21.1.268.jar,1.21.1.jar");
+    }
+
+    #[test]
+    fn vanilla_and_profiles_without_ignore_list_are_unchanged() {
+        let mut vanilla = vec!["-DignoreList=existing".to_string()];
+        ignore_inherited_client_jar(&mut vanilla, "vanilla", Path::new("1.21.1.jar"));
+        assert_eq!(vanilla, vec!["-DignoreList=existing"]);
+        let mut no_ignore = vec!["-Xmx4G".to_string()];
+        ignore_inherited_client_jar(&mut no_ignore, "forge", Path::new("1.21.1.jar"));
+        assert_eq!(no_ignore, vec!["-Xmx4G"]);
+    }
+
+    #[test]
+    fn existing_filename_prefix_is_respected() {
+        let mut jvm = vec!["-DignoreList=client-extra,1.21.1".to_string()];
+        ignore_inherited_client_jar(&mut jvm, "forge", Path::new("1.21.1.jar"));
+        assert_eq!(jvm[0], "-DignoreList=client-extra,1.21.1");
+    }
+}
+
 /// Готовит всё и возвращает Command, готовую к запуску (stdout и stderr уже перехвачены).
 pub fn prepare_game(spec: &RunSpec, progress: Progress, log: Log) -> Result<Command, String> {
     let moj = Mojang::new(spec.root.clone(), spec.ep.clone());
@@ -408,7 +462,8 @@ pub fn prepare_game(spec: &RunSpec, progress: Progress, log: Log) -> Result<Comm
     set("classpath_separator", mojang::classpath_sep().to_string());
     set("library_directory", moj.libs().to_string_lossy().to_string());
     set("primary_jar", gf.jar.to_string_lossy().to_string());
-    let (jvm, game) = mojang::build_arguments(&gf.version, &vars);
+    let (mut jvm, game) = mojang::build_arguments(&gf.version, &vars);
+    ignore_inherited_client_jar(&mut jvm, spec.loader["type"].as_str().unwrap_or("vanilla"), &gf.jar);
 
     let mut pre: Vec<String> = Vec::new();
     if acc["type"] == "ely" {
