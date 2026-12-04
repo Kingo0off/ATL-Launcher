@@ -1,0 +1,12 @@
+name: Проверка NeoForge
+on:
+  push:
+    branches: [fix/neoforge-client-module]
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Тесты ядра
+        run: cargo test -p friendlauncher-core --color never
