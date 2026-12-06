@@ -1341,22 +1341,26 @@ const STYLES = {
   notebook: { name: 'Тетрадь', emoji: '', bg: '#fbfaf2', accent: '#2457c5', play: '#3aa655', desc: 'Тетрадь в клетку, синяя ручка и маркер' },
 };
 const EVENTS = {
-  newyear: { name: 'Новый год', emoji: '🎄', from: [12, 15], to: [1, 10], desc: 'Гирлянда и праздничные снежинки' },
-  halloween: { name: 'Хэллоуин', emoji: '🎃', from: [10, 20], to: [11, 2], desc: 'Паутина, летучие мыши и тыквы' },
-  valentine: { name: 'День влюблённых', emoji: '💗', from: [2, 10], to: [2, 15], desc: 'Сердечки и розовое сияние' },
+  winter: { name: 'Зима', emoji: '❄️', desc: 'Тихий снегопад и ледяные блики по углам' },
+  spring: { name: 'Весна', emoji: '🌸', desc: 'Лепестки сакуры и тёплое свечение' },
+  summer: { name: 'Лето', emoji: '☀️', desc: 'Золотистые светлячки и солнечные блики' },
+  autumn: { name: 'Осень', emoji: '🍂', desc: 'Кружащиеся осенние листья' },
+  newyear: { name: 'Новый год', emoji: '🎄', from: [12, 15], to: [1, 10], desc: 'Снег, гирлянда сверху и золотые искры' },
+  halloween: { name: 'Хэллоуин', emoji: '🎃', from: [10, 20], to: [11, 2], desc: 'Туман, искры и летучие мыши' },
+  valentine: { name: 'День влюблённых', emoji: '💗', from: [2, 10], to: [2, 15], desc: 'Парящие сердечки и розовое свечение' },
 };
 const inRange = (e, d) => { const v = (d.getMonth() + 1) * 100 + d.getDate(), a = e.from[0] * 100 + e.from[1], b = e.to[0] * 100 + e.to[1]; return a <= b ? v >= a && v <= b : v >= a || v <= b; };
-const currentHoliday = (d = new Date()) => Object.entries(EVENTS).find(([, e]) => inRange(e, d))?.[0] || '';
+const currentHoliday = (d = new Date()) => Object.entries(EVENTS).find(([, e]) => e.from && inRange(e, d))?.[0] || '';
 function currentSeason(d = new Date()) {
   const month = d.getMonth() + 1;
   return month === 12 || month <= 2 ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn';
 }
-const SEASON_NAMES = {winter:'Зима', spring:'Весна', summer:'Лето', autumn:'Осень'};
+const SEASON_NAMES = { winter: 'Зима', spring: 'Весна', summer: 'Лето', autumn: 'Осень' };
+/* '' — без эффектов, 'auto' — по датам (праздник, иначе сезон), либо конкретный эффект */
 function activeEvents(t, d = new Date()) {
   const e = t?.event || '';
-  if (!e) return [];
-  const holiday = currentHoliday(d);
-  return [e === holiday && holiday ? holiday : currentSeason(d)];
+  if (e === 'auto') return [currentHoliday(d) || currentSeason(d)];
+  return EVENTS[e] ? [e] : [];
 }
 const THEME_VARS = ['--bg', '--rail', '--s1', '--s2', '--s3', '--line', '--line-soft', '--line-hi', '--text', '--muted', '--faint', '--accent', '--accent-2', '--accent-bg', '--accent-ink', '--play', '--play-2', '--play-ink'];
 const hex2rgb = h => { h = String(h).replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) || 0); };
@@ -1396,26 +1400,168 @@ function applyTheme(t) {
   set('--play-ink', lumOf(c.play) > .4 ? '#2b1d00' : '#ffffff');
   root.style.colorScheme = light ? 'light' : 'dark';
 }
-/* ====================== праздничные украшения ====================== */
+/* ====================== сезоны и праздники (canvas) ====================== */
+const FX = { id: '', raf: 0, cv: null, ctx: null, w: 0, h: 0, dpr: 1, p: [], t: 0, last: 0, sp: {}, glow: null, bats: [], nextBat: 4, fog: [], anchors: [] };
+const fxR = (a, b) => a + Math.random() * (b - a);
+function fxSprite(size, draw) { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); return c; }
+function fxDot(size, rgb, soft = 1) {
+  return fxSprite(size, (g, s) => { const r = s / 2, gr = g.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(Math.max(.05, .35 * soft), `rgba(${rgb},.55)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, s, s); });
+}
+function fxPetal(c1, c2) {
+  return fxSprite(48, (g, s) => { g.translate(s / 2, s / 2); const gr = g.createLinearGradient(0, -18, 0, 18); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, 18); g.bezierCurveTo(-17, 8, -16, -14, -3, -18); g.quadraticCurveTo(0, -12, 3, -18); g.bezierCurveTo(16, -14, 17, 8, 0, 18); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, 14); g.lineTo(0, -8); g.stroke(); });
+}
+function fxLeaf(c1, c2) {
+  const pts = [[0, -1], [.17, -.62], [.4, -.72], [.34, -.28], [.78, -.5], [.6, -.06], [.95, .04], [.55, .34], [.6, .6], [.14, .48], [.07, .78], [0, .92]];
+  return fxSprite(64, (g, s) => { g.translate(s / 2, s / 2); g.scale(s * .46, s * .46); const gr = g.createLinearGradient(0, -1, 0, 1); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.lineJoin = 'round';
+    g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); for (let i = pts.length - 1; i >= 0; i--) g.lineTo(-pts[i][0], pts[i][1]); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(80,25,0,.45)'; g.lineWidth = .05; g.beginPath(); g.moveTo(0, .92); g.lineTo(0, -.7); g.moveTo(0, .35); g.lineTo(.5, -.1); g.moveTo(0, .35); g.lineTo(-.5, -.1); g.moveTo(0, .0); g.lineTo(.38, -.4); g.moveTo(0, 0); g.lineTo(-.38, -.4); g.stroke(); });
+}
+function fxHeart(rgb, blur) {
+  return fxSprite(96, (g, s) => { g.filter = blur ? `blur(${blur}px)` : 'none'; g.translate(s / 2, s / 2 + 4); const gr = g.createRadialGradient(-8, -14, 2, 0, 0, 40); gr.addColorStop(0, `rgba(${rgb},.95)`); gr.addColorStop(1, `rgba(${rgb},.55)`); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, 30); g.bezierCurveTo(-46, 0, -30, -34, 0, -14); g.bezierCurveTo(30, -34, 46, 0, 0, 30); g.fill(); });
+}
+function fxSetup() {
+  const id = FX.id, w = FX.w, h = FX.h, k = Math.max(.45, Math.min(1.6, w * h / 1.0e6)), sp = FX.sp = {}, P = FX.p = [];
+  FX.bats = []; FX.fog = []; FX.nextBat = fxR(3, 7);
+  const add = (n, f) => { for (let i = 0; i < Math.round(n * k); i++) P.push(f(i)); };
+  const snow = (n1, n2, n3) => {
+    sp.flake = fxDot(32, '255,255,255', .8); sp.soft = fxDot(64, '225,240,255', 1.6);
+    add(n1, () => ({ k: 'far', x: fxR(0, w), y: fxR(0, h), s: fxR(2, 3.6), vy: fxR(14, 26), amp: fxR(6, 14), f: fxR(.3, .8), ph: fxR(0, 6.3), a: fxR(.35, .6) }));
+    add(n2, () => ({ k: 'mid', x: fxR(0, w), y: fxR(0, h), s: fxR(4, 7), vy: fxR(28, 46), amp: fxR(10, 22), f: fxR(.3, .7), ph: fxR(0, 6.3), a: fxR(.5, .75) }));
+    add(n3, () => ({ k: 'near', x: fxR(0, w), y: fxR(0, h), s: fxR(16, 30), vy: fxR(60, 95), amp: fxR(14, 30), f: fxR(.2, .5), ph: fxR(0, 6.3), a: fxR(.16, .3) }));
+  };
+  if (id === 'winter') snow(70, 38, 10);
+  else if (id === 'newyear') {
+    snow(48, 26, 7);
+    sp.gold = fxDot(40, '255,214,120', 1);
+    add(24, () => ({ k: 'spark', x: fxR(0, w), y: fxR(0, h), s: fxR(5, 12), vy: fxR(-14, 10), amp: fxR(6, 18), f: fxR(.3, .9), ph: fxR(0, 6.3), tw: fxR(.8, 2), a: 1 }));
+    const n = Math.max(4, Math.round(w / 170)); FX.anchors = Array.from({ length: n + 1 }, (_, i) => w * i / n);
+  } else if (id === 'spring') {
+    sp.pet = [fxPetal('#fff0f6', '#ffc2da'), fxPetal('#ffd9e8', '#ff9fc6'), fxPetal('#ffffff', '#ffd6e6')];
+    add(26, i => ({ k: 'petal', x: fxR(-40, w), y: fxR(-20, h), s: fxR(11, 20), vy: fxR(24, 42), vr: fxR(-1.4, 1.4), r: fxR(0, 6.3), ph: fxR(0, 6.3), f: fxR(.7, 1.6), amp: fxR(14, 34), spr: i % 3, a: fxR(.7, .95) }));
+  } else if (id === 'summer') {
+    sp.fly = fxDot(48, '255,214,110', 1); sp.dust = fxDot(24, '255,240,200', .8);
+    add(40, () => ({ k: 'fly', x: fxR(0, w), y: fxR(0, h), s: fxR(10, 26), ax: fxR(20, 70), ay: fxR(14, 46), fx: fxR(.08, .22), fy: fxR(.1, .26), ph: fxR(0, 6.3), tw: fxR(.5, 1.6), a: 1 }));
+    add(22, () => ({ k: 'dust', x: fxR(0, w), y: fxR(0, h), s: fxR(3, 6), ax: fxR(10, 30), ay: fxR(8, 24), fx: fxR(.06, .16), fy: fxR(.06, .18), ph: fxR(0, 6.3), tw: fxR(.4, 1), a: .7 }));
+  } else if (id === 'autumn') {
+    sp.leaf = [fxLeaf('#ffb347', '#e8741f'), fxLeaf('#ffd45e', '#e0a31a'), fxLeaf('#e0472f', '#a52414'), fxLeaf('#ff8f3d', '#c24a12')];
+    add(22, i => ({ k: 'leaf', x: fxR(-20, w), y: fxR(-40, h), s: fxR(16, 28), vy: fxR(30, 58), amp: fxR(26, 70), f: fxR(.4, .95), ph: fxR(0, 6.3), vr: fxR(-.6, .6), r: fxR(0, 6.3), spr: i % 4, a: fxR(.6, .82) }));
+  } else if (id === 'halloween') {
+    sp.fog = fxSprite(256, (g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(210,190,255,.5)'); gr.addColorStop(1, 'rgba(210,190,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); });
+    sp.o = fxDot(32, '255,150,50', 1); sp.v = fxDot(32, '170,110,255', 1);
+    for (let i = 0; i < 7; i++) FX.fog.push({ x: fxR(-200, w), y: h - fxR(10, 140), s: fxR(380, 760), vx: fxR(6, 16) * (Math.random() < .5 ? -1 : 1), a: fxR(.22, .4), ph: fxR(0, 6.3) });
+    add(22, i => ({ k: 'ember', x: fxR(0, w), y: fxR(h * .3, h), s: fxR(5, 12), vy: fxR(-34, -14), amp: fxR(8, 22), f: fxR(.4, 1), ph: fxR(0, 6.3), tw: fxR(1, 2.4), c: i % 3 ? 'o' : 'v', a: 1 }));
+  } else if (id === 'valentine') {
+    sp.hb = [fxHeart('255,92,140', 4), fxHeart('255,120,170', 3), fxHeart('230,50,100', 5)]; sp.hs = fxHeart('255,150,185', 0);
+    add(22, i => ({ k: 'heartb', x: fxR(0, w), y: fxR(0, h + 60), s: fxR(22, 64), vy: fxR(-40, -16), amp: fxR(10, 30), f: fxR(.25, .6), ph: fxR(0, 6.3), spr: i % 3, a: fxR(.12, .32) }));
+    add(7, () => ({ k: 'hearts', x: fxR(0, w), y: fxR(0, h + 60), s: fxR(9, 16), vy: fxR(-34, -18), amp: fxR(8, 20), f: fxR(.3, .7), ph: fxR(0, 6.3), a: fxR(.35, .6) }));
+  }
+  fxMakeGlow();
+}
+function fxMakeGlow() {
+  const w = FX.w, h = FX.h, id = FX.id, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const blob = (x, y, r, col, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); g.fillStyle = gr; g.fillRect(0, 0, w, h); };
+  const m = Math.max(w, h);
+  if (id === 'winter' || id === 'newyear') { blob(0, 0, m * .5, 'rgba(150,205,255,A)', .2); blob(w, h, m * .5, 'rgba(170,215,255,A)', .16); if (id === 'newyear') blob(w / 2, 0, m * .4, 'rgba(255,200,110,A)', .08); }
+  else if (id === 'spring') { blob(w, h, m * .55, 'rgba(255,190,150,A)', .2); blob(w * .1, 0, m * .45, 'rgba(255,190,220,A)', .12); }
+  else if (id === 'summer') { blob(w, 0, m * .7, 'rgba(255,214,130,A)', .3); blob(w * .78, h * .12, m * .18, 'rgba(255,240,200,A)', .16); }
+  else if (id === 'autumn') { blob(0, h, m * .5, 'rgba(255,140,60,A)', .14); blob(w, 0, m * .45, 'rgba(255,190,80,A)', .1); }
+  else if (id === 'halloween') { blob(w * .15, h, m * .5, 'rgba(255,120,40,A)', .16); blob(w * .85, h, m * .5, 'rgba(140,80,230,A)', .18); }
+  else if (id === 'valentine') { blob(0, h, m * .5, 'rgba(255,60,110,A)', .18); blob(w, h, m * .5, 'rgba(255,90,150,A)', .16); blob(w / 2, 0, m * .4, 'rgba(255,130,170,A)', .07); }
+  FX.glow = c;
+}
+function fxBat(g, b, t) {
+  const s = b.s, flap = Math.sin(t * 14 + b.ph) * .55 + .25; g.save(); g.translate(b.x, b.y); g.scale(b.dir, 1);
+  g.fillStyle = 'rgba(52,30,84,.92)'; g.strokeStyle = 'rgba(255,150,70,.55)'; g.lineWidth = 1;
+  g.beginPath(); g.ellipse(0, 0, s * .12, s * .2, 0, 0, 6.3); g.fill();
+  for (const side of [-1, 1]) { g.save(); g.scale(side, 1); g.rotate(-flap * .5);
+    g.beginPath(); g.moveTo(s * .08, -s * .05); g.quadraticCurveTo(s * .4, -s * (.5 + flap * .4), s * .72, -s * (.1 + flap * .2)); g.quadraticCurveTo(s * .6, s * .02, s * .5, s * .08); g.quadraticCurveTo(s * .4, s * .0, s * .3, s * .12); g.quadraticCurveTo(s * .2, s * .02, s * .08, s * .16); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  g.beginPath(); g.moveTo(-s * .08, -s * .16); g.lineTo(-s * .05, -s * .3); g.lineTo(0, -s * .2); g.lineTo(s * .05, -s * .3); g.lineTo(s * .08, -s * .16); g.fill(); g.restore();
+}
+function fxGarland(g, t) {
+  const cols = ['255,90,90', '255,211,77', '90,209,122', '90,176,255'], A = FX.anchors; let n = 0;
+  g.strokeStyle = 'rgba(130,140,160,.55)'; g.lineWidth = 1.4; g.lineCap = 'round';
+  for (let i = 0; i < A.length - 1; i++) {
+    const x0 = A[i], x1 = A[i + 1], sag = 20; g.beginPath();
+    for (let u = 0; u <= 1.001; u += .05) { const x = x0 + (x1 - x0) * u, y = 4 + sag * 4 * u * (1 - u); u ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    const bulbs = Math.max(3, Math.round((x1 - x0) / 36));
+    for (let b = 1; b < bulbs; b++) {
+      const u = b / bulbs, x = x0 + (x1 - x0) * u, y = 4 + sag * 4 * u * (1 - u), col = cols[n % 4], tw = .6 + .4 * Math.sin(t * 2.2 + n * 1.7); n++;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = tw * .55; g.drawImage(FX.sp.gold2 || (FX.sp.gold2 = fxDot(48, '255,255,255', 1)), x - 14, y - 6, 28, 28);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = .5 + tw * .5; g.fillStyle = `rgba(${col},1)`;
+      g.beginPath(); g.ellipse(x, y + 7, 3.4, 5.2, 0, 0, 6.3); g.fill();
+      g.fillStyle = 'rgba(90,95,110,.8)'; g.fillRect(x - 1.8, y + 1, 3.6, 2.4);
+    }
+  }
+  g.globalAlpha = 1;
+}
+function fxFrame(now) {
+  const g = FX.ctx; if (!g) return;
+  const dt = Math.min(.05, FX.last ? (now - FX.last) / 1000 : .016); FX.last = now; FX.t += dt; const t = FX.t, w = FX.w, h = FX.h, id = FX.id;
+  g.setTransform(FX.dpr, 0, 0, FX.dpr, 0, 0); g.clearRect(0, 0, w, h);
+  g.globalAlpha = id === 'summer' ? .85 + Math.sin(t * .6) * .1 : 1; if (FX.glow) g.drawImage(FX.glow, 0, 0); g.globalAlpha = 1;
+  if (id === 'halloween') for (const f of FX.fog) {
+    f.x += f.vx * dt; if (f.vx > 0 && f.x > w + f.s / 2) f.x = -f.s / 2; if (f.vx < 0 && f.x < -f.s / 2) f.x = w + f.s / 2;
+    g.globalAlpha = f.a * (.8 + .2 * Math.sin(t * .4 + f.ph)); g.drawImage(FX.sp.fog, f.x - f.s / 2, f.y - f.s * .22, f.s, f.s * .44);
+  }
+  g.globalAlpha = 1;
+  for (const p of FX.p) {
+    if (p.k === 'far' || p.k === 'mid' || p.k === 'near') {
+      p.y += p.vy * dt; const x = p.x + Math.sin(t * p.f + p.ph) * p.amp; if (p.y > h + 30) { p.y = -30; p.x = fxR(0, w); }
+      g.globalAlpha = p.a; g.drawImage(p.k === 'near' ? FX.sp.soft : FX.sp.flake, x - p.s, p.y - p.s, p.s * 2, p.s * 2);
+    } else if (p.k === 'spark') {
+      p.y += p.vy * dt; if (p.y < -20) p.y = h + 20; else if (p.y > h + 20) p.y = -20; const x = p.x + Math.sin(t * p.f + p.ph) * p.amp, tw = Math.max(0, Math.sin(t * p.tw + p.ph));
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = tw * .8; g.drawImage(FX.sp.gold, x - p.s, p.y - p.s, p.s * 2, p.s * 2); g.globalCompositeOperation = 'source-over';
+    } else if (p.k === 'petal') {
+      p.y += p.vy * dt; p.x += (16 + Math.sin(t * .35 + p.ph) * 14) * dt; p.r += p.vr * dt; if (p.y > h + 30 || p.x > w + 40) { p.y = -30; p.x = fxR(-40, w); }
+      const x = p.x + Math.sin(t * p.f + p.ph) * p.amp, sy = Math.cos(t * p.f * 1.7 + p.ph) * .6 + .55;
+      g.save(); g.translate(x, p.y); g.rotate(p.r); g.scale(1, sy); g.globalAlpha = p.a; g.drawImage(FX.sp.pet[p.spr], -p.s, -p.s, p.s * 2, p.s * 2); g.restore();
+    } else if (p.k === 'fly' || p.k === 'dust') {
+      const x = p.x + Math.sin(t * p.fx + p.ph) * p.ax, y = p.y + Math.cos(t * p.fy + p.ph * 1.3) * p.ay, tw = Math.pow(.5 + .5 * Math.sin(t * p.tw + p.ph), 2) * .9 + .1;
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = tw * p.a * (p.k === 'fly' ? .9 : .6); const s = p.s; g.drawImage(p.k === 'fly' ? FX.sp.fly : FX.sp.dust, x - s, y - s, s * 2, s * 2); g.globalCompositeOperation = 'source-over';
+    } else if (p.k === 'leaf') {
+      p.y += p.vy * dt; p.r += p.vr * dt; if (p.y > h + 40) { p.y = -40; p.x = fxR(-20, w); }
+      const x = p.x + Math.sin(t * p.f + p.ph) * p.amp, rot = p.r + Math.sin(t * p.f + p.ph) * .7;
+      g.save(); g.translate(x, p.y); g.rotate(rot); g.scale(1, .78 + .22 * Math.cos(t * p.f * 1.3 + p.ph)); g.globalAlpha = p.a; g.drawImage(FX.sp.leaf[p.spr], -p.s, -p.s, p.s * 2, p.s * 2); g.restore();
+    } else if (p.k === 'ember') {
+      p.y += p.vy * dt; if (p.y < -20) { p.y = h + 10; p.x = fxR(0, w); } const x = p.x + Math.sin(t * p.f + p.ph) * p.amp, tw = Math.max(0, Math.sin(t * p.tw + p.ph) * .5 + .5);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = tw * .85; g.drawImage(FX.sp[p.c], x - p.s, p.y - p.s, p.s * 2, p.s * 2); g.globalCompositeOperation = 'source-over';
+    } else if (p.k === 'heartb' || p.k === 'hearts') {
+      p.y += p.vy * dt; if (p.y < -70) { p.y = h + 70; p.x = fxR(0, w); } const x = p.x + Math.sin(t * p.f + p.ph) * p.amp; g.globalAlpha = p.a;
+      g.drawImage(p.k === 'heartb' ? FX.sp.hb[p.spr] : FX.sp.hs, x - p.s, p.y - p.s, p.s * 2, p.s * 2);
+    }
+  }
+  g.globalAlpha = 1;
+  if (id === 'newyear') fxGarland(g, t);
+  if (id === 'halloween') {
+    if ((FX.nextBat -= dt) < 0 && FX.bats.length < 2) { FX.nextBat = fxR(8, 18); const dir = Math.random() < .5 ? 1 : -1; FX.bats.push({ x: dir > 0 ? -50 : w + 50, y: fxR(h * .08, h * .35), v: fxR(70, 110) * dir, dir, s: fxR(26, 38), ph: fxR(0, 6.3), by: 0 }); }
+    FX.bats = FX.bats.filter(b => { b.x += b.v * dt; const y0 = b.y; b.y = y0 + Math.sin(t * 2.2 + b.ph) * 18 * dt; fxBat(g, b, t); return b.x > -80 && b.x < w + 80; });
+  }
+}
+function fxLoop(now) { FX.raf = requestAnimationFrame(fxLoop); if (!document.hidden) fxFrame(now); }
+function fxResize() {
+  if (!FX.cv) return;
+  FX.dpr = Math.min(window.devicePixelRatio || 1, 1.5); FX.w = innerWidth; FX.h = innerHeight;
+  FX.cv.width = Math.round(FX.w * FX.dpr); FX.cv.height = Math.round(FX.h * FX.dpr); fxSetup();
+  if (FX.still) { FX.last = 0; fxFrame(performance.now()); }
+}
+function fxStop() { cancelAnimationFrame(FX.raf); FX.raf = 0; FX.cv?.remove(); FX.cv = FX.ctx = null; FX.id = ''; FX.p = []; FX.glow = null; }
+let fxResizeTimer = 0;
+addEventListener('resize', () => { clearTimeout(fxResizeTimer); fxResizeTimer = setTimeout(fxResize, 200); });
 function applyFx(t) {
   const root = document.documentElement, id = activeEvents(t)[0] || '';
   [...root.classList].filter(c => c.startsWith('fx-')).forEach(c => root.classList.remove(c));
   if (id) root.classList.add('fx-' + id);
-  let fx = document.getElementById('fx');
-  if (!id) { fx?.remove(); return; }
-  if (!fx) { fx = document.createElement('div'); fx.id = 'fx'; fx.setAttribute('aria-hidden', 'true'); document.body.appendChild(fx); }
-  if (fx.dataset.event === id) return;
-  fx.dataset.event = id;
-  const symbols = {winter:['❄','✦','❄'], newyear:['❄','✦','❄'], valentine:['♥','♡','♥'], spring:['✿','❀','✿'], summer:['✦','✧','✦'], autumn:['🍂','🍁','🍂']};
-  const items = symbols[id] || [];
-  const particles = items.length ? Array.from({length: 22}, (_, i) =>
-    `<span class="season-particle" style="--x:${(i * 43 % 100)}%;--size:${10 + i % 4 * 5}px;--duration:${12 + i % 7 * 2}s;--delay:-${i * 1.7}s;--drift:${(i % 5 - 2) * 22}px">${items[i % items.length]}</span>`
-  ).join('') : '';
-  const web = '<svg viewBox="0 0 140 140"><g stroke="#e7e9f7" stroke-width="1.3" fill="none"><path d="M0 0H140M0 0L132 40M0 0L108 90M0 0L70 124M0 0L30 138M0 0V140"/><path d="M26 0Q24 24 0 26M52 0Q46 46 0 52M80 0Q70 70 0 80M110 0Q96 96 0 110"/></g></svg>';
-  const halloween = id === 'halloween' ? `<div class="web tl">${web}</div><div class="web tr">${web}</div><span class="season-bat">🦇</span><span class="season-pumpkin">🎃</span>` : '';
-  const count = Math.max(8, Math.ceil(innerWidth / 44));
-  const garland = id === 'newyear' ? '<div class="garland">' + Array.from({length: count}, (_, i) => `<i style="left:${(i+.5)*100/count}%;--c:${['#ff5a5a','#ffd34d','#5ad17a','#5ab0ff'][i%4]};--d:${i%5*.35}s;top:10px"></i>`).join('') + '</div>' : '';
-  fx.innerHTML = '<div class="season-glow"></div>' + particles + halloween + garland;
+  if (id === FX.id) return;
+  fxStop();
+  if (!id) return;
+  FX.id = id; FX.t = 0; FX.last = 0;
+  const cv = document.createElement('canvas'); cv.id = 'fx'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
+  FX.cv = cv; FX.ctx = cv.getContext('2d'); FX.still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  fxResize();
+  if (FX.still) { FX.t = 3; fxFrame(performance.now()); } else FX.raf = requestAnimationFrame(fxLoop);
 }
 
 const KEEP_KEYS = ['event', 'sound', 'news_seen', 'br_limit'];
@@ -1441,15 +1587,14 @@ function settingsHTML() {
     const row = (key, label, hint) => `<div class="color-row"><div><b>${label}</b><small>${hint}</small></div><input type="color" id="th-${key}" value="${esc(c[key] || (key === 'text' ? (lumOf(c.bg) > .45 ? '#1b1e2b' : '#e9eaf2') : '#000000'))}" aria-label="${label}"></div>`;
     const stTile = ([id, p]) => `<button class="preset ${(t.style || '') === id && !t.preset && !t.accent && !t.play && !t.bg && !t.text ? 'on' : ''}" data-act="theme-style" data-id="${id}" title="${esc(p.desc)}"><div class="pv" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.play}"></i></div><span>${esc(p.name)}</span></button>`;
     const tile = ([id, p]) => `<button class="preset ${!t.style && t.preset === id && !t.accent && !t.play && !t.bg && !t.text ? 'on' : ''}" data-act="theme-preset" data-id="${id}"><div class="pv" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.play}"></i></div><span>${p.emoji ? p.emoji + ' ' : ''}${esc(p.name)}</span></button>`;
-    const evs = activeEvents(t), holiday = currentHoliday(), selectedEvent = !t.event ? '' : (t.event === holiday && holiday ? holiday : 'auto');
-    body = `<section class="panel"><h2 class="sec">Звуки</h2>
+        body = `<section class="panel"><h2 class="sec">Звуки</h2>
         <div class="color-row"><div><b>Звуки интерфейса</b><small>Щелчки кнопок, сигналы об успехе и ошибке. У каждого стиля свои звуки: в Windows XP, Windows 98, терминале, Майнкрафте и Aero они подстраиваются под стиль.</small></div><label class="sw"><input type="checkbox" data-act="sound-toggle" ${(S.theme || {}).sound === 'off' ? '' : 'checked'}><i></i></label></div></section>
       <section class="panel"><h2 class="sec">Стиль оформления</h2><div class="presets">${Object.entries(STYLES).map(stTile).join('')}</div>
         <p class="hint" style="margin-top:10px">${esc((STYLES[t.style || ''] || STYLES['']).desc)}. Стиль меняет не только цвета, но и шрифты, кнопки и рамки.</p></section>
       <section class="panel"><h2 class="sec">Цветовые темы</h2><div class="presets">${Object.entries(THEMES).map(tile).join('')}</div></section>
-      <section class="panel"><h2 class="sec">Праздничные украшения</h2>
-        <div class="colors">${[['', '🚫', 'Без украшений', 'Обычный вид'], ['auto', '📅', 'По датам', 'Сейчас: ' + SEASON_NAMES[currentSeason()] + '. Время года определяется автоматически.'], ...(holiday ? [[holiday, EVENTS[holiday].emoji, EVENTS[holiday].name, EVENTS[holiday].desc]] : [])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${selectedEvent === id ? 'checked' : ''}></label>`).join('')}</div>
-        <p class="hint" style="margin-top:10px">Выбери «По датам» для сезонного оформления. Во время праздников ниже появляется отдельный вариант; когда праздник закончится, снова включится текущий сезон.</p></section>
+      <section class="panel"><h2 class="sec">Сезоны и праздники</h2>
+        <div class="colors">${[['', '🚫', 'Без эффектов', 'Обычный вид'], ['auto', '📅', 'По датам', 'Сейчас: ' + (EVENTS[currentHoliday() || currentSeason()].name) + '. Праздник включается сам, в остальное время действует текущий сезон.'], ...Object.entries(EVENTS).map(([id, e]) => [id, e.emoji, e.name, e.desc])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${(t.event || '') === id ? 'checked' : ''}></label>`).join('')}</div>
+        <p class="hint" style="margin-top:10px">Лёгкие фоновые эффекты поверх любого стиля. Они не мешают кликам и останавливаются, когда окно свёрнуто. Если включено «Уменьшение движения» в Windows, показывается неподвижный кадр.</p></section>
       <section class="panel"><h2 class="sec">Свои цвета</h2><div class="colors">
         ${row('accent', 'Основной цвет', 'Кнопки, выделение, значки')}
         ${row('play', 'Кнопка «Играть»', 'Цвет главной кнопки')}

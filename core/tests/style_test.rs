@@ -23,6 +23,15 @@ fn style_can_be_combined_with_event() {
 }
 
 #[test]
+fn all_seasons_and_holidays_are_accepted() {
+    for ev in ["", "auto", "winter", "spring", "summer", "autumn", "newyear", "halloween", "valentine"] {
+        let t = clean_theme(&json!({ "event": ev })).unwrap();
+        assert_eq!(t["event"], ev);
+    }
+    assert!(clean_theme(&json!({ "event": "easter" })).is_err());
+}
+
+#[test]
 fn ui_state_keys_are_validated() {
     let ok = clean_theme(&json!({"sound": "off", "news_seen": "3.1.44", "br_limit": "50"})).unwrap();
     assert_eq!(ok["sound"], "off");
