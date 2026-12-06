@@ -1341,9 +1341,12 @@ const STYLES = {
   notebook: { name: 'Тетрадь', emoji: '', bg: '#fbfaf2', accent: '#2457c5', play: '#3aa655', desc: 'Тетрадь в клетку, синяя ручка и маркер' },
 };
 const EVENTS = {
-  newyear: { name: 'Новый год', emoji: '🎄', from: [12, 15], to: [1, 10], desc: 'Падает снег, на кнопках сугробы, сверху мигает гирлянда' },
-  halloween: { name: 'Хэллоуин', emoji: '🎃', from: [10, 20], to: [11, 2], desc: 'Паутина в углах, паук на нити, летучие мыши и тыква у кнопки «Играть»' },
-  valentine: { name: 'День влюблённых', emoji: '💝', from: [2, 10], to: [2, 15], desc: 'Летят сердечки, на кнопках сердечки' },
+  newyear: { name: 'Новый год', emoji: '❄️', from: [12, 15], to: [1, 10], desc: 'Снежинки и мягкое зимнее сияние' },
+  halloween: { name: 'Хэллоуин', emoji: '🎃', from: [10, 20], to: [11, 2], desc: 'Тыквенное свечение и летучие мыши' },
+  valentine: { name: 'День влюблённых', emoji: '💗', from: [2, 10], to: [2, 15], desc: 'Сердечки и нежное розовое сияние' },
+  spring: { name: 'Весна', emoji: '🌸', from: [3, 1], to: [3, 20], desc: 'Цветущие лепестки и весенний свет' },
+  summer: { name: 'Лето', emoji: '☀️', from: [6, 1], to: [6, 20], desc: 'Солнечные искры и тёплое сияние' },
+  autumn: { name: 'Осень', emoji: '🍂', from: [9, 1], to: [9, 20], desc: 'Листопад и осенние краски' },
 };
 const inRange = (e, d) => { const v = (d.getMonth() + 1) * 100 + d.getDate(), a = e.from[0] * 100 + e.from[1], b = e.to[0] * 100 + e.to[1]; return a <= b ? v >= a && v <= b : v >= a || v <= b; };
 function activeEvents(t, d = new Date()) {
@@ -1392,36 +1395,21 @@ function applyTheme(t) {
 }
 /* ====================== праздничные украшения ====================== */
 function applyFx(t) {
-  const root = document.documentElement, ids = activeEvents(t);
+  const root = document.documentElement, id = activeEvents(t)[0] || '';
   [...root.classList].filter(c => c.startsWith('fx-')).forEach(c => root.classList.remove(c));
-  ids.forEach(id => root.classList.add('fx-' + id));
+  if (id) root.classList.add('fx-' + id);
   let fx = document.getElementById('fx');
-  if (!ids.length) { if (fx) fx.remove(); return; }
+  if (!id) { fx?.remove(); return; }
   if (!fx) { fx = document.createElement('div'); fx.id = 'fx'; fx.setAttribute('aria-hidden', 'true'); document.body.appendChild(fx); }
-  const r = (a, b) => a + Math.random() * (b - a);
-  const web = '<svg viewBox="0 0 120 120"><g stroke="#cfd3e6" stroke-width="1" fill="none"><path d="M0 0H120M0 0L110 45M0 0L85 85M0 0L45 110M0 0V120"/><path d="M22 0Q20 20 0 22M46 0Q42 42 0 46M72 0Q64 64 0 72M100 0Q88 88 0 100"/></g></svg>';
-  let h = '';
-  if (ids.includes('newyear')) {
-    const cols = ['#ff5a5a', '#ffd34d', '#5ad17a', '#5ab0ff'], n = Math.ceil(innerWidth / 44);
-    h += '<div class="garland">' + Array.from({ length: n }, (_, i) => `<i style="left:${(i + .5) * 100 / n}%;--c:${cols[i % 4]};--d:${(i % 5) * .35}s;top:${6 + Math.sin(i * Math.PI / n * 6) * 3 + 3}px"></i>`).join('') + '</div>';
-    h += Array.from({ length: 36 }, (_, i) => `<b class="flake" style="left:${r(0, 100)}%;--s:${r(3, 8)}px;--t:${r(9, 20)}s;--w:${r(-40, 40)}px;animation-delay:${-r(0, 20)}s;opacity:${r(.5, .95)}"></b>`).join('');
-  }
-  if (ids.includes('halloween')) {
-    const web2 = '<svg viewBox="0 0 140 140"><g stroke="#e7e9f7" stroke-width="1.3" fill="none" stroke-linecap="round"><path d="M0 0L140 0M0 0L132 40M0 0L108 90M0 0L70 124M0 0L30 138M0 0L0 140"/><path d="M26 0Q24 24 0 26M52 0Q46 46 0 52M80 0Q70 70 0 80M110 0Q96 96 0 110"/></g></svg>';
-    const pump = '<svg viewBox="0 0 100 92"><path d="M46 22Q47 6 62 3L60 13Q55 15 55 24Z" fill="#4d7c0f"/><ellipse cx="50" cy="56" rx="46" ry="34" fill="#ea580c"/><ellipse cx="27" cy="56" rx="25" ry="33" fill="#f97316"/><ellipse cx="73" cy="56" rx="25" ry="33" fill="#f97316"/><ellipse cx="50" cy="56" rx="17" ry="34" fill="#fb923c"/><path d="M26 44L41 44L33 58Z M59 44L74 44L67 58Z M50 58L44 67L56 67Z" fill="#fef08a"/><path d="M27 70Q50 90 73 70L67 69L62 76L56 69L50 77L44 69L38 76L33 69Z" fill="#fef08a"/></svg>';
-    const bat = '<svg viewBox="0 0 60 30"><path d="M30 11C27 2 13 0 0 7C8 8 10 14 14 19C18 14 22 16 26 23L30 18L34 23C38 16 42 14 46 19C50 14 52 8 60 7C47 0 33 2 30 11Z" fill="#241538" stroke="#8b5cf6" stroke-width="1.2"/></svg>';
-    const spider = '<svg viewBox="0 0 40 36"><g stroke="#8b5cf6" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M14 16L4 8M14 18L2 18M14 20L4 30M26 16L36 8M26 18L38 18M26 20L36 30"/></g><circle cx="20" cy="22" r="9" fill="#241538" stroke="#8b5cf6" stroke-width="1.2"/><circle cx="20" cy="12" r="5" fill="#241538" stroke="#8b5cf6" stroke-width="1.2"/><circle cx="18" cy="11" r="1.3" fill="#f87171"/><circle cx="22" cy="11" r="1.3" fill="#f87171"/></svg>';
-    h += '<div class="mist"></div>';
-    h += `<div class="web tl">${web2}</div><div class="web tr">${web2}</div>`;
-    h += `<div class="spider"><i></i>${spider}</div>`;
-    h += `<span class="bat" style="--y:14%;--t:21s;animation-delay:-4s">${bat}</span><span class="bat sm" style="--y:34%;--t:30s;animation-delay:-17s">${bat}</span>`;
-    h += `<span class="pumpkin p1">${pump}</span><span class="pumpkin p2">${pump}</span>`;
-  }
-  if (ids.includes('valentine')) {
-    h += Array.from({ length: 22 }, () => `<b class="heart" style="left:${r(0, 100)}%;--s:${r(12, 26)}px;--t:${r(8, 16)}s;--w:${r(-30, 30)}px;animation-delay:${-r(0, 16)}s">${Math.random() < .5 ? '❤' : '💗'}</b>`).join('');
-  }
-  fx.innerHTML = h;
+  if (fx.dataset.event === id) return;
+  fx.dataset.event = id;
+  const symbols = {newyear:['❄','✦','❄'], halloween:['✦','✧','◆'], valentine:['♥','♡','♥'], spring:['✿','❀','✿'], summer:['✦','✧','✦'], autumn:['🍂','🍁','🍂']};
+  const items = symbols[id] || [];
+  fx.innerHTML = '<div class="season-glow"></div>' + Array.from({length: 22}, (_, i) =>
+    `<span class="season-particle" style="--x:${(i * 43 % 100)}%;--size:${10 + i % 4 * 5}px;--duration:${12 + i % 7 * 2}s;--delay:-${i * 1.7}s;--drift:${(i % 5 - 2) * 22}px">${items[i % items.length]}</span>`
+  ).join('') + (id === 'halloween' ? '<span class="season-bat">🦇</span><span class="season-pumpkin">🎃</span>' : '');
 }
+
 const KEEP_KEYS = ['event', 'sound', 'news_seen', 'br_limit'];
 const fxKeep = () => { const t = S.theme || {}, o = {}; KEEP_KEYS.forEach(k => { if (t[k]) o[k] = t[k]; }); return o; };
 const saveThemeSoon = debounce(() => {
@@ -1452,7 +1440,7 @@ function settingsHTML() {
         <p class="hint" style="margin-top:10px">${esc((STYLES[t.style || ''] || STYLES['']).desc)}. Стиль меняет не только цвета, но и шрифты, кнопки и рамки.</p></section>
       <section class="panel"><h2 class="sec">Цветовые темы</h2><div class="presets">${Object.entries(THEMES).map(tile).join('')}</div></section>
       <section class="panel"><h2 class="sec">Праздничные украшения</h2>
-        <div class="colors">${[['', '🚫', 'Без украшений', 'Обычный вид'], ['auto', '📅', 'По датам', evs.length ? 'Сейчас идёт: ' + EVENTS[evs[0]].emoji + ' ' + EVENTS[evs[0]].name : 'Включаются сами в нужные дни: Новый год, Хэллоуин, 14 февраля'], ...Object.entries(EVENTS).map(([id, e]) => [id, e.emoji, e.name, e.desc])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${(t.event || '') === id ? 'checked' : ''}></label>`).join('')}</div>
+        <div class="colors">${[['', '🚫', 'Без украшений', 'Обычный вид'], ['auto', '📅', 'По датам', evs.length ? 'Сейчас идёт: ' + EVENTS[evs[0]].emoji + ' ' + EVENTS[evs[0]].name : 'Украшения меняются в праздничные и сезонные дни'], ...Object.entries(EVENTS).map(([id, e]) => [id, e.emoji, e.name, e.desc])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${(t.event || '') === id ? 'checked' : ''}></label>`).join('')}</div>
         <p class="hint" style="margin-top:10px">Одновременно работает только одно событие. «По датам»: Новый год с 15 декабря по 10 января, Хэллоуин с 20 октября по 2 ноября, 14 февраля с 10 по 15 февраля.</p></section>
       <section class="panel"><h2 class="sec">Свои цвета</h2><div class="colors">
         ${row('accent', 'Основной цвет', 'Кнопки, выделение, значки')}

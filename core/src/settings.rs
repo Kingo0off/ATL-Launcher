@@ -66,7 +66,7 @@ pub fn clean_theme(v: &Value) -> Result<Value, String> {
             }
             "event" => {
                 let t = val.as_str().ok_or("Событие должно быть строкой")?;
-                if !matches!(t, "" | "auto" | "newyear" | "halloween" | "valentine") {
+                if !matches!(t, "" | "auto" | "newyear" | "halloween" | "valentine" | "spring" | "summer" | "autumn") {
                     return Err("Неизвестное событие".into());
                 }
                 out.insert(k.clone(), json!(t));
