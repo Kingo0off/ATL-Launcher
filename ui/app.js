@@ -1341,19 +1341,22 @@ const STYLES = {
   notebook: { name: 'Тетрадь', emoji: '', bg: '#fbfaf2', accent: '#2457c5', play: '#3aa655', desc: 'Тетрадь в клетку, синяя ручка и маркер' },
 };
 const EVENTS = {
-  newyear: { name: 'Новый год', emoji: '❄️', from: [12, 15], to: [1, 10], desc: 'Снежинки и мягкое зимнее сияние' },
-  halloween: { name: 'Хэллоуин', emoji: '🎃', from: [10, 20], to: [11, 2], desc: 'Тыквенное свечение и летучие мыши' },
-  valentine: { name: 'День влюблённых', emoji: '💗', from: [2, 10], to: [2, 15], desc: 'Сердечки и нежное розовое сияние' },
-  spring: { name: 'Весна', emoji: '🌸', from: [3, 1], to: [3, 20], desc: 'Цветущие лепестки и весенний свет' },
-  summer: { name: 'Лето', emoji: '☀️', from: [6, 1], to: [6, 20], desc: 'Солнечные искры и тёплое сияние' },
-  autumn: { name: 'Осень', emoji: '🍂', from: [9, 1], to: [9, 20], desc: 'Листопад и осенние краски' },
+  newyear: { name: 'Новый год', emoji: '🎄', from: [12, 15], to: [1, 10], desc: 'Гирлянда и праздничные снежинки' },
+  halloween: { name: 'Хэллоуин', emoji: '🎃', from: [10, 20], to: [11, 2], desc: 'Паутина, летучие мыши и тыквы' },
+  valentine: { name: 'День влюблённых', emoji: '💗', from: [2, 10], to: [2, 15], desc: 'Сердечки и розовое сияние' },
 };
 const inRange = (e, d) => { const v = (d.getMonth() + 1) * 100 + d.getDate(), a = e.from[0] * 100 + e.from[1], b = e.to[0] * 100 + e.to[1]; return a <= b ? v >= a && v <= b : v >= a || v <= b; };
+const currentHoliday = (d = new Date()) => Object.entries(EVENTS).find(([, e]) => inRange(e, d))?.[0] || '';
+function currentSeason(d = new Date()) {
+  const month = d.getMonth() + 1;
+  return month === 12 || month <= 2 ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn';
+}
+const SEASON_NAMES = {winter:'Зима', spring:'Весна', summer:'Лето', autumn:'Осень'};
 function activeEvents(t, d = new Date()) {
-  const e = t && t.event;
-  if (EVENTS[e]) return [e];
-  if (e === 'auto') { const f = Object.entries(EVENTS).find(([, v]) => inRange(v, d)); return f ? [f[0]] : []; }
-  return [];
+  const e = t?.event || '';
+  if (!e) return [];
+  const holiday = currentHoliday(d);
+  return [e === holiday && holiday ? holiday : currentSeason(d)];
 }
 const THEME_VARS = ['--bg', '--rail', '--s1', '--s2', '--s3', '--line', '--line-soft', '--line-hi', '--text', '--muted', '--faint', '--accent', '--accent-2', '--accent-bg', '--accent-ink', '--play', '--play-2', '--play-ink'];
 const hex2rgb = h => { h = String(h).replace('#', ''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) || 0); };
@@ -1403,11 +1406,16 @@ function applyFx(t) {
   if (!fx) { fx = document.createElement('div'); fx.id = 'fx'; fx.setAttribute('aria-hidden', 'true'); document.body.appendChild(fx); }
   if (fx.dataset.event === id) return;
   fx.dataset.event = id;
-  const symbols = {newyear:['❄','✦','❄'], halloween:['✦','✧','◆'], valentine:['♥','♡','♥'], spring:['✿','❀','✿'], summer:['✦','✧','✦'], autumn:['🍂','🍁','🍂']};
+  const symbols = {winter:['❄','✦','❄'], newyear:['❄','✦','❄'], valentine:['♥','♡','♥'], spring:['✿','❀','✿'], summer:['✦','✧','✦'], autumn:['🍂','🍁','🍂']};
   const items = symbols[id] || [];
-  fx.innerHTML = '<div class="season-glow"></div>' + Array.from({length: 22}, (_, i) =>
+  const particles = items.length ? Array.from({length: 22}, (_, i) =>
     `<span class="season-particle" style="--x:${(i * 43 % 100)}%;--size:${10 + i % 4 * 5}px;--duration:${12 + i % 7 * 2}s;--delay:-${i * 1.7}s;--drift:${(i % 5 - 2) * 22}px">${items[i % items.length]}</span>`
-  ).join('') + (id === 'halloween' ? '<span class="season-bat">🦇</span><span class="season-pumpkin">🎃</span>' : '');
+  ).join('') : '';
+  const web = '<svg viewBox="0 0 140 140"><g stroke="#e7e9f7" stroke-width="1.3" fill="none"><path d="M0 0H140M0 0L132 40M0 0L108 90M0 0L70 124M0 0L30 138M0 0V140"/><path d="M26 0Q24 24 0 26M52 0Q46 46 0 52M80 0Q70 70 0 80M110 0Q96 96 0 110"/></g></svg>';
+  const halloween = id === 'halloween' ? `<div class="web tl">${web}</div><div class="web tr">${web}</div><span class="season-bat">🦇</span><span class="season-pumpkin">🎃</span>` : '';
+  const count = Math.max(8, Math.ceil(innerWidth / 44));
+  const garland = id === 'newyear' ? '<div class="garland">' + Array.from({length: count}, (_, i) => `<i style="left:${(i+.5)*100/count}%;--c:${['#ff5a5a','#ffd34d','#5ad17a','#5ab0ff'][i%4]};--d:${i%5*.35}s;top:10px"></i>`).join('') + '</div>' : '';
+  fx.innerHTML = '<div class="season-glow"></div>' + particles + halloween + garland;
 }
 
 const KEEP_KEYS = ['event', 'sound', 'news_seen', 'br_limit'];
@@ -1433,15 +1441,15 @@ function settingsHTML() {
     const row = (key, label, hint) => `<div class="color-row"><div><b>${label}</b><small>${hint}</small></div><input type="color" id="th-${key}" value="${esc(c[key] || (key === 'text' ? (lumOf(c.bg) > .45 ? '#1b1e2b' : '#e9eaf2') : '#000000'))}" aria-label="${label}"></div>`;
     const stTile = ([id, p]) => `<button class="preset ${(t.style || '') === id && !t.preset && !t.accent && !t.play && !t.bg && !t.text ? 'on' : ''}" data-act="theme-style" data-id="${id}" title="${esc(p.desc)}"><div class="pv" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.play}"></i></div><span>${esc(p.name)}</span></button>`;
     const tile = ([id, p]) => `<button class="preset ${!t.style && t.preset === id && !t.accent && !t.play && !t.bg && !t.text ? 'on' : ''}" data-act="theme-preset" data-id="${id}"><div class="pv" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.play}"></i></div><span>${p.emoji ? p.emoji + ' ' : ''}${esc(p.name)}</span></button>`;
-    const evs = activeEvents(t);
+    const evs = activeEvents(t), holiday = currentHoliday(), selectedEvent = !t.event ? '' : (t.event === holiday && holiday ? holiday : 'auto');
     body = `<section class="panel"><h2 class="sec">Звуки</h2>
         <div class="color-row"><div><b>Звуки интерфейса</b><small>Щелчки кнопок, сигналы об успехе и ошибке. У каждого стиля свои звуки: в Windows XP, Windows 98, терминале, Майнкрафте и Aero они подстраиваются под стиль.</small></div><label class="sw"><input type="checkbox" data-act="sound-toggle" ${(S.theme || {}).sound === 'off' ? '' : 'checked'}><i></i></label></div></section>
       <section class="panel"><h2 class="sec">Стиль оформления</h2><div class="presets">${Object.entries(STYLES).map(stTile).join('')}</div>
         <p class="hint" style="margin-top:10px">${esc((STYLES[t.style || ''] || STYLES['']).desc)}. Стиль меняет не только цвета, но и шрифты, кнопки и рамки.</p></section>
       <section class="panel"><h2 class="sec">Цветовые темы</h2><div class="presets">${Object.entries(THEMES).map(tile).join('')}</div></section>
       <section class="panel"><h2 class="sec">Праздничные украшения</h2>
-        <div class="colors">${[['', '🚫', 'Без украшений', 'Обычный вид'], ['auto', '📅', 'По датам', evs.length ? 'Сейчас идёт: ' + EVENTS[evs[0]].emoji + ' ' + EVENTS[evs[0]].name : 'Украшения меняются в праздничные и сезонные дни'], ...Object.entries(EVENTS).map(([id, e]) => [id, e.emoji, e.name, e.desc])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${(t.event || '') === id ? 'checked' : ''}></label>`).join('')}</div>
-        <p class="hint" style="margin-top:10px">Одновременно работает только одно событие. «По датам»: Новый год с 15 декабря по 10 января, Хэллоуин с 20 октября по 2 ноября, 14 февраля с 10 по 15 февраля.</p></section>
+        <div class="colors">${[['', '🚫', 'Без украшений', 'Обычный вид'], ['auto', '📅', 'По датам', 'Сейчас: ' + SEASON_NAMES[currentSeason()] + '. Время года определяется автоматически.'], ...(holiday ? [[holiday, EVENTS[holiday].emoji, EVENTS[holiday].name, EVENTS[holiday].desc]] : [])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${selectedEvent === id ? 'checked' : ''}></label>`).join('')}</div>
+        <p class="hint" style="margin-top:10px">Выбери «По датам» для сезонного оформления. Во время праздников ниже появляется отдельный вариант; когда праздник закончится, снова включится текущий сезон.</p></section>
       <section class="panel"><h2 class="sec">Свои цвета</h2><div class="colors">
         ${row('accent', 'Основной цвет', 'Кнопки, выделение, значки')}
         ${row('play', 'Кнопка «Играть»', 'Цвет главной кнопки')}
