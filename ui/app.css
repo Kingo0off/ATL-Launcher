@@ -1148,3 +1148,19 @@ html[data-style=vapor] .statuspill { background:rgba(20,6,50,.8); border:1px sol
 html[data-style=vapor] ::selection { background:#ff71ce; color:#2a0a4a; }
 
 /* styles-end */
+
+/* Сезонное оформление: не перекрывает элементы и работает с любой темой. */
+#fx { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 99; }
+#fx .season-glow { position:absolute; inset:0; background:radial-gradient(ellipse 75% 24% at 50% 0%, var(--season-glow), transparent 78%); }
+#fx .season-particle { position:absolute; left:var(--x); top:-35px; color:var(--season-color); font-size:var(--size); opacity:.65; text-shadow:0 0 12px var(--season-glow); animation:season-fall var(--duration) linear infinite; animation-delay:var(--delay); }
+@keyframes season-fall { from { transform:translate3d(0,-35px,0) rotate(0); } to { transform:translate3d(var(--drift),calc(100vh + 70px),0) rotate(250deg); } }
+.fx-newyear { --season-color:#d6edff; --season-glow:#75b9ff55; }
+.fx-halloween { --season-color:#ffa64f; --season-glow:#ff782d55; }
+.fx-valentine { --season-color:#ff93b9; --season-glow:#ff77b855; }
+.fx-spring { --season-color:#ffa9d0; --season-glow:#ffb6d355; }
+.fx-summer { --season-color:#ffde7f; --season-glow:#ffc44a55; }
+.fx-autumn { --season-color:#f8ad5b; --season-glow:#e8783455; }
+#fx .season-bat { position:absolute; top:13%; left:-45px; font-size:28px; animation:season-fly 24s linear infinite; }
+#fx .season-pumpkin { position:absolute; bottom:14px; right:22px; font-size:32px; filter:drop-shadow(0 0 12px #fb923c); }
+@keyframes season-fly { to { transform:translateX(calc(100vw + 90px)); } }
+@media (prefers-reduced-motion: reduce) { #fx .season-particle, #fx .season-bat { animation:none; display:none; } }
