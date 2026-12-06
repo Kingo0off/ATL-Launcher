@@ -1459,7 +1459,7 @@ function fxSetup() {
     add(22, i => ({ k: 'heartb', x: fxR(0, w), y: fxR(0, h + 60), s: fxR(22, 64), vy: fxR(-40, -16), amp: fxR(10, 30), f: fxR(.25, .6), ph: fxR(0, 6.3), spr: i % 3, a: fxR(.12, .32) }));
     add(7, () => ({ k: 'hearts', x: fxR(0, w), y: fxR(0, h + 60), s: fxR(9, 16), vy: fxR(-34, -18), amp: fxR(8, 20), f: fxR(.3, .7), ph: fxR(0, 6.3), a: fxR(.35, .6) }));
   }
-  fxMakeGlow();
+  fxMakeGlow(); if (id === 'summer') fxRays(); else FX.rays = null;
 }
 function fxMakeGlow() {
   const w = FX.w, h = FX.h, id = FX.id, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
@@ -1467,11 +1467,21 @@ function fxMakeGlow() {
   const m = Math.max(w, h);
   if (id === 'winter' || id === 'newyear') { blob(0, 0, m * .5, 'rgba(150,205,255,A)', .2); blob(w, h, m * .5, 'rgba(170,215,255,A)', .16); if (id === 'newyear') blob(w / 2, 0, m * .4, 'rgba(255,200,110,A)', .08); }
   else if (id === 'spring') { blob(w, h, m * .55, 'rgba(255,190,150,A)', .2); blob(w * .1, 0, m * .45, 'rgba(255,190,220,A)', .12); }
-  else if (id === 'summer') { blob(w, 0, m * .7, 'rgba(255,214,130,A)', .3); blob(w * .78, h * .12, m * .18, 'rgba(255,240,200,A)', .16); }
+  else if (id === 'summer') { blob(0, 0, m * .6, 'rgba(255,220,140,A)', .26); blob(w * .08, h * .06, m * .1, 'rgba(255,245,210,A)', .3); }
   else if (id === 'autumn') { blob(0, h, m * .5, 'rgba(255,140,60,A)', .14); blob(w, 0, m * .45, 'rgba(255,190,80,A)', .1); }
   else if (id === 'halloween') { blob(w * .15, h, m * .5, 'rgba(255,120,40,A)', .16); blob(w * .85, h, m * .5, 'rgba(140,80,230,A)', .18); }
   else if (id === 'valentine') { blob(0, h, m * .5, 'rgba(255,60,110,A)', .18); blob(w, h, m * .5, 'rgba(255,90,150,A)', .16); blob(w / 2, 0, m * .4, 'rgba(255,130,170,A)', .07); }
   FX.glow = c;
+}
+function fxRays() {
+  const w = FX.w, h = FX.h, m = Math.hypot(w, h), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  [[.14, .1, .5], [.3, .07, .38], [.5, .09, .3], [.7, .06, .22], [.9, .05, .16]].forEach(([ang, wd, a]) => {
+    const a0 = ang * Math.PI / 2 - wd / 2 * Math.PI / 2 * 1.2, a1 = ang * Math.PI / 2 + wd / 2 * Math.PI / 2 * 1.2;
+    const gr = g.createLinearGradient(0, 0, Math.cos(ang * Math.PI / 2) * m * .8, Math.sin(ang * Math.PI / 2) * m * .8);
+    gr.addColorStop(0, `rgba(255,236,170,${a * .38})`); gr.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a0) * m, Math.sin(a0) * m); g.lineTo(Math.cos(a1) * m, Math.sin(a1) * m); g.closePath(); g.fill();
+  });
+  FX.rays = c;
 }
 function fxBat(g, b, t) {
   const s = b.s, flap = Math.sin(t * 14 + b.ph) * .55 + .25; g.save(); g.translate(b.x, b.y); g.scale(b.dir, 1);
@@ -1535,6 +1545,7 @@ function fxFrame(now) {
     }
   }
   g.globalAlpha = 1;
+  if (FX.rays) { g.globalAlpha = .75 + .25 * Math.sin(t * .5); g.drawImage(FX.rays, 0, 0); g.globalAlpha = 1; }
   if (id === 'newyear') fxGarland(g, t);
   if (id === 'halloween') {
     if ((FX.nextBat -= dt) < 0 && FX.bats.length < 2) { FX.nextBat = fxR(8, 18); const dir = Math.random() < .5 ? 1 : -1; FX.bats.push({ x: dir > 0 ? -50 : w + 50, y: fxR(h * .08, h * .35), v: fxR(70, 110) * dir, dir, s: fxR(26, 38), ph: fxR(0, 6.3), by: 0 }); }
@@ -1548,9 +1559,69 @@ function fxResize() {
   FX.cv.width = Math.round(FX.w * FX.dpr); FX.cv.height = Math.round(FX.h * FX.dpr); fxSetup();
   if (FX.still) { FX.last = 0; fxFrame(performance.now()); }
 }
-function fxStop() { cancelAnimationFrame(FX.raf); FX.raf = 0; FX.cv?.remove(); FX.cv = FX.ctx = null; FX.id = ''; FX.p = []; FX.glow = null; }
+function fxStop() { cancelAnimationFrame(FX.raf); FX.raf = 0; document.getElementById('fxd')?.remove(); FX.cv?.remove(); FX.cv = FX.ctx = null; FX.id = ''; FX.p = []; FX.glow = null; }
 let fxResizeTimer = 0;
 addEventListener('resize', () => { clearTimeout(fxResizeTimer); fxResizeTimer = setTimeout(fxResize, 200); });
+/* ---------- угловой SVG-декор ---------- */
+const fxSvg = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+function fxFir(w = 230, h = 150) {
+  const P = t => [(1 - t) * (1 - t) * 0 + 2 * (1 - t) * t * 90 + t * t * (w - 20), (1 - t) * (1 - t) * 8 + 2 * (1 - t) * t * 18 + t * t * (h - 40)];
+  let s = '', baubles = '';
+  const cols = ['#e5484d', '#f2c14e', '#4aa3ff', '#e5484d', '#f2c14e'];
+  for (let t = .02, i = 0; t <= 1; t += .04, i++) {
+    const [x, y] = P(t), len = 36 - t * 18;
+    s += `<path d="M${x.toFixed(1)} ${y.toFixed(1)} l${(len * .55).toFixed(1)} ${(len * .85).toFixed(1)} M${x.toFixed(1)} ${y.toFixed(1)} l${(-len * .25).toFixed(1)} ${(len * .95).toFixed(1)} M${x.toFixed(1)} ${y.toFixed(1)} l${(len * .95).toFixed(1)} ${(len * .35).toFixed(1)}" stroke="${i % 2 ? '#2f8f4e' : '#1f6b3a'}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+  }
+  [[.28, 1], [.5, 2], [.72, 0], [.9, 3]].forEach(([t, c]) => { const [x, y] = P(t); const by = y + 34 - t * 10; baubles += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(by - 6).toFixed(1)}" stroke="rgba(255,255,255,.35)" stroke-width="1"/><circle cx="${x.toFixed(1)}" cy="${by.toFixed(1)}" r="7" fill="${cols[c]}"/><circle cx="${(x - 2.2).toFixed(1)}" cy="${(by - 2.4).toFixed(1)}" r="2" fill="rgba(255,255,255,.7)"/>`; });
+  return fxSvg(w, h, `<path d="M0 8 Q90 18 ${w - 20} ${h - 40}" stroke="#5b3a2a" stroke-width="3.5" fill="none" stroke-linecap="round"/>${s}${baubles}`);
+}
+function fxFrost(size = 190) {
+  const arm = (len, depth) => { let a = `<path d="M0 0 L0 ${-len}" />`; for (let k = .3; k < .95; k += .22) { const y = -len * k, b = len * (.32 - k * .18); a += `<path d="M0 ${y} l${-b} ${-b * .8} M0 ${y} l${b} ${-b * .8}" />`; } return a; };
+  let star = ''; for (let i = 0; i < 6; i++) star += `<g transform="rotate(${i * 60})">${arm(size * .46)}</g>`;
+  const small = (x, y, s, r) => `<g transform="translate(${x} ${y}) scale(${s}) rotate(${r})">${star}</g>`;
+  return fxSvg(size, size, `<g stroke="rgba(205,232,255,.6)" stroke-width="1.4" fill="none" stroke-linecap="round" transform="translate(${size * .2} ${size * .2})">${small(0, 0, 1, 12)}${small(size * .55, size * .12, .34, 0)}${small(size * .1, size * .6, .3, 24)}${small(size * .42, size * .46, .22, 10)}</g>`);
+}
+function fxWeb(size = 150) {
+  return fxSvg(size, size, `<g stroke="rgba(235,232,255,.55)" stroke-width="1.2" fill="none"><path d="M0 0H${size}M0 0L${size * .94} ${size * .28}M0 0L${size * .77} ${size * .64}M0 0L${size * .5} ${size * .89}M0 0L${size * .22} ${size * .98}M0 0V${size}"/><path d="M${size * .19} 0Q${size * .17} ${size * .17} 0 ${size * .19}M${size * .37} 0Q${size * .33} ${size * .33} 0 ${size * .37}M${size * .57} 0Q${size * .5} ${size * .5} 0 ${size * .57}M${size * .79} 0Q${size * .68} ${size * .68} 0 ${size * .79}"/></g>`);
+}
+function fxSpider() {
+  return fxSvg(36, 100, `<line x1="18" y1="0" x2="18" y2="64" stroke="rgba(235,232,255,.6)" stroke-width="1"/><g transform="translate(18 76)"><g stroke="#15101f" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M-3 -2 L-12 -8 L-15 2 M-3 1 L-13 3 L-14 12 M3 -2 L12 -8 L15 2 M3 1 L13 3 L14 12"/></g><ellipse rx="7" ry="8" fill="#1b1428"/><circle cy="-9" r="4.4" fill="#1b1428"/><circle cx="-1.6" cy="-9.6" r="1" fill="#ff7a2f"/><circle cx="1.6" cy="-9.6" r="1" fill="#ff7a2f"/></g>`);
+}
+function fxPumpkin(size = 78) {
+  return fxSvg(100, 90, `<defs><radialGradient id="pg" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#ff9a3c"/><stop offset="1" stop-color="#e2570f"/></radialGradient></defs><path d="M46 14 q2 -10 10 -12" stroke="#4d7a2a" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="50" cy="52" rx="44" ry="34" fill="url(#pg)"/><path d="M50 18 q-18 34 0 68 M50 18 q18 34 0 68 M50 18 q-34 30 -22 62 M50 18 q34 30 22 62" stroke="rgba(120,40,0,.35)" stroke-width="2" fill="none"/><path d="M28 44 l10 -10 l8 12 z M72 44 l-10 -10 l-8 12 z M30 62 q20 20 40 0 l-6 -2 l-6 6 l-8 -6 l-8 6 l-6 -6 z" fill="#ffe27a"/>`);
+}
+function fxBlossom(cx, cy, r, rot = 0) {
+  let p = ''; for (let i = 0; i < 5; i++) p += `<ellipse cx="0" cy="${-r * .62}" rx="${r * .5}" ry="${r * .66}" transform="rotate(${i * 72})" fill="${i % 2 ? '#ffd0e2' : '#ffe4ee'}" stroke="rgba(255,150,190,.5)" stroke-width=".8"/>`;
+  return `<g transform="translate(${cx} ${cy}) rotate(${rot})">${p}<circle r="${r * .18}" fill="#ffd25a"/></g>`;
+}
+function fxSakura(w = 240, h = 150) {
+  const stem = `<path d="M0 16 Q70 30 130 70 T${w - 20} ${h - 30}" stroke="#5a3a33" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M60 38 Q80 12 112 6" stroke="#5a3a33" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M130 70 Q150 96 150 ${h - 8}" stroke="#5a3a33" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  const fl = [[40, 28, 11, 10], [76, 44, 13, 40], [112, 8, 10, 70], [124, 66, 14, 15], [158, 82, 12, 55], [150, h - 12, 11, 30], [w - 28, h - 34, 13, 5], [182, 104, 9, 20]].map(a => fxBlossom(...a)).join('');
+  return fxSvg(w, h, stem + fl + `<circle cx="98" cy="26" r="3.6" fill="#ff9fc6"/><circle cx="170" cy="60" r="3.2" fill="#ff9fc6"/>`);
+}
+const FX_MAPLE = [[0, -1], [.17, -.62], [.4, -.72], [.34, -.28], [.78, -.5], [.6, -.06], [.95, .04], [.55, .34], [.6, .6], [.14, .48], [.07, .78], [0, .92]];
+function fxMapleLeaf(x, y, s, rot, c1, c2, id) {
+  const pts = [...FX_MAPLE, ...FX_MAPLE.slice().reverse().map(([a, b]) => [-a, b])].map(([a, b]) => `${(a * s).toFixed(1)},${(b * s).toFixed(1)}`).join(' ');
+  return `<g transform="translate(${x} ${y}) rotate(${rot})"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><polygon points="${pts}" fill="url(#${id})" stroke="rgba(110,40,10,.4)" stroke-width="1" stroke-linejoin="round"/><path d="M0 ${s * .92} L0 ${-s * .7} M0 ${s * .3} L${s * .5} ${-s * .1} M0 ${s * .3} L${-s * .5} ${-s * .1}" stroke="rgba(110,40,10,.4)" stroke-width="1" fill="none"/></g>`;
+}
+function fxMaples(seed = 0) {
+  const L = [[70, 70, 38, -20 + seed * 10, '#ffb347', '#e8741f'], [118, 46, 28, 30, '#ffd45e', '#e0a31a'], [40, 118, 26, 70, '#e0472f', '#a52414'], [112, 108, 22, -50, '#ff8f3d', '#c24a12']];
+  return fxSvg(160, 150, L.map((a, i) => fxMapleLeaf(...a, 'ml' + seed + i)).join(''));
+}
+function fxHeartLines() {
+  const heart = (x, y, s, r, op, fill) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})" opacity="${op}"><path d="M0 14 C-24 -2 -14 -22 0 -10 C14 -22 24 -2 0 14Z" fill="${fill ? 'rgba(255,90,140,.35)' : 'none'}" stroke="#ff8fb3" stroke-width="${1.4 / s}" stroke-linejoin="round"/></g>`;
+  return fxSvg(190, 130, heart(60, 56, 2.2, -14, .75) + heart(122, 34, 1.3, 12, .6) + heart(150, 84, .8, -6, .7, 1) + heart(26, 100, .7, 10, .5, 1));
+}
+function fxDecor(id) {
+  const c = (pos, svg, cls = '') => `<div class="fxd ${pos} ${cls}">${svg}</div>`;
+  if (id === 'halloween') return c('tl', fxWeb(), 'web') + c('tr', fxWeb(), 'web') + c('tl', fxSpider(), 'spider s1') + c('tr', fxSpider(), 'spider s2') + c('bl', fxPumpkin(), 'pumpkin p1') + c('br', fxPumpkin(), 'pumpkin p2');
+  if (id === 'newyear') return c('tl', fxFir()) + c('tr', fxFir()) + c('bl', fxFrost(170), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
+  if (id === 'valentine') return c('tl', fxHeartLines(), 'hl') + c('tr', fxHeartLines(), 'hl');
+  if (id === 'winter') return c('tl', fxFrost(190), 'frost') + c('tr', fxFrost(190), 'frost') + c('bl', fxFrost(150), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
+  if (id === 'spring') return c('tl', fxSakura()) + c('tr', fxSakura());
+  if (id === 'autumn') return c('tl', fxMaples(0)) + c('tr', fxMaples(1)) + c('br', fxMaples(2));
+  return '';
+}
 function applyFx(t) {
   const root = document.documentElement, id = activeEvents(t)[0] || '';
   [...root.classList].filter(c => c.startsWith('fx-')).forEach(c => root.classList.remove(c));
@@ -1559,6 +1630,7 @@ function applyFx(t) {
   fxStop();
   if (!id) return;
   FX.id = id; FX.t = 0; FX.last = 0;
+  const dc = document.createElement('div'); dc.id = 'fxd'; dc.setAttribute('aria-hidden', 'true'); dc.className = 'fx-' + id; dc.innerHTML = fxDecor(id); document.body.appendChild(dc);
   const cv = document.createElement('canvas'); cv.id = 'fx'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
   FX.cv = cv; FX.ctx = cv.getContext('2d'); FX.still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   fxResize();
@@ -1591,11 +1663,11 @@ function settingsHTML() {
         body = `<section class="panel"><h2 class="sec">Звуки</h2>
         <div class="color-row"><div><b>Звуки интерфейса</b><small>Щелчки кнопок, сигналы об успехе и ошибке. У каждого стиля свои звуки: в Windows XP, Windows 98, терминале, Майнкрафте и Aero они подстраиваются под стиль.</small></div><label class="sw"><input type="checkbox" data-act="sound-toggle" ${(S.theme || {}).sound === 'off' ? '' : 'checked'}><i></i></label></div></section>
       <section class="panel"><h2 class="sec">Стиль оформления</h2><div class="presets">${Object.entries(STYLES).map(stTile).join('')}</div>
-        <p class="hint" style="margin-top:10px">${esc((STYLES[t.style || ''] || STYLES['']).desc)}. Стиль меняет не только цвета, но и шрифты, кнопки и рамки. Со стилем нельзя включить сезон или праздник: при выборе стиля эффект выключается.</p></section>
+        <p class="hint" style="margin-top:10px">${esc((STYLES[t.style || ''] || STYLES['']).desc)}. Стиль меняет не только цвета, но и шрифты, кнопки и рамки. Стиль нельзя сочетать с сезоном или праздником: сначала выключи эффект.</p></section>
       <section class="panel"><h2 class="sec">Цветовые темы</h2><div class="presets">${Object.entries(THEMES).map(tile).join('')}</div></section>
       <section class="panel"><h2 class="sec">Сезоны и праздники</h2>
         <div class="colors">${[['', '🚫', 'Без эффектов', 'Обычный вид'], ['auto', '📅', 'По датам', 'Сейчас: ' + (EVENTS[currentHoliday() || currentSeason()].name) + '. Праздник включается сам, в остальное время действует текущий сезон.'], ...Object.entries(EVENTS).map(([id, e]) => [id, e.emoji, e.name, e.desc])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${(t.event || '') === id ? 'checked' : ''}></label>`).join('')}</div>
-        <p class="hint" style="margin-top:10px">Лёгкие фоновые эффекты для стандартного стиля: при выборе эффекта стиль возвращается к стандартному. Они не мешают кликам и останавливаются, когда окно свёрнуто. Если включено «Уменьшение движения» в Windows, показывается неподвижный кадр.</p></section>
+        <p class="hint" style="margin-top:10px">Лёгкие фоновые эффекты для стандартного стиля: нельзя сочетать со стилем: сначала выбери «Стандартный» стиль. Они не мешают кликам и останавливаются, когда окно свёрнуто. Если включено «Уменьшение движения» в Windows, показывается неподвижный кадр.</p></section>
       <section class="panel"><h2 class="sec">Свои цвета</h2><div class="colors">
         ${row('accent', 'Основной цвет', 'Кнопки, выделение, значки')}
         ${row('play', 'Кнопка «Играть»', 'Цвет главной кнопки')}
@@ -1870,7 +1942,11 @@ const A = {
   },
   'news-reload': () => loadNews(true),
   'sound-toggle': el => { setTheme({ ...(S.theme || {}), sound: el.checked ? 'on' : 'off' }); sfx('toggle'); },
-  'theme-style': el => { const k = fxKeep(); if (el.dataset.id) delete k.event; setTheme(el.dataset.id ? { ...k, style: el.dataset.id } : k); render(); },
+  'theme-style': el => {
+    const k = fxKeep();
+    if (el.dataset.id && k.event) { toast('Нельзя включить стиль вместе с сезоном или праздником. Сначала выбери «Без эффектов» в разделе «Сезоны и праздники».', 'error'); render(); return; }
+    setTheme(el.dataset.id ? { ...k, style: el.dataset.id } : k); render();
+  },
   'theme-preset': el => { setTheme({ ...fxKeep(), preset: el.dataset.id }); render(); },
   'theme-reset': () => { setTheme(fxKeep()); render(); toast('Цвета сброшены', 'ok'); },
   'acct-menu': (el, e) => { e.stopPropagation(); acctMenu($('.acct-btn')); },
@@ -2018,7 +2094,7 @@ document.addEventListener('input', e => {
   if (id === 'lib-q') { S.lib.q = e.target.value; $('#grid').innerHTML = gridHTML(); $('#hero').innerHTML = heroHTML(); }
   else if (id === 'mod-q') { S.modq = e.target.value; drawMods(); }
   else if (id === 'br-q') debouncedBr(e.target.value);
-  else if (id && id.startsWith('th-event-')) { const v = id.slice(9), t = { ...(S.theme || {}) }; if (v === 'off') delete t.event; else { t.event = v; delete t.style; } setTheme(t); render(); }
+  else if (id && id.startsWith('th-event-')) { const v = id.slice(9), t = { ...(S.theme || {}) }; if (v !== 'off' && t.style) { toast('Нельзя включить сезон или праздник вместе со стилем. Сначала выбери «Стандартный» стиль.', 'error'); render(); return; } if (v === 'off') delete t.event; else t.event = v; setTheme(t); render(); }
   else if (id && id.startsWith('th-')) { const k = id.slice(3), t = { ...(S.theme || {}), [k]: e.target.value }; delete t.style; setTheme(t); }
 });
 const debouncedBr = debounce(v => { if (S.br) { S.br.q = v.trim(); brSearch(true); } }, 350);
