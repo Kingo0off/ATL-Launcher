@@ -360,6 +360,27 @@ canvas.bad { opacity: .2; }
 
 /* ---------- сезоны и праздники ---------- */
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+#fxd { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+body:has(#fxd) #app { position: relative; z-index: 1; }
+#fxd .fxd { position: absolute; opacity: .8; }
+#fxd .fxd svg { display: block; }
+#fxd .tl { left: 84px; top: 0; } #fxd .tr { right: 0; top: 0; transform: scaleX(-1); }
+#fxd .bl { left: 92px; bottom: 0; transform: scaleY(-1); } #fxd .br { right: 0; bottom: 0; transform: scale(-1, -1); }
+#fxd .frost { opacity: .5; }
+#fxd .frost-edge { position: absolute; inset: 0; box-shadow: inset 0 0 90px rgba(170, 215, 255, .14), inset 0 0 22px rgba(210, 235, 255, .12); }
+#fxd .web { opacity: .6; }
+#fxd .spider { transform-origin: 50% 0; animation: fxd-swing 5.5s ease-in-out infinite alternate; }
+#fxd .spider.s1 { left: 160px; } #fxd .spider.s2 { right: 150px; transform: none; animation-delay: -2s; }
+@keyframes fxd-swing { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+#fxd .tr.spider { transform: none; }
+#fxd .pumpkin { opacity: 1; width: 76px; filter: drop-shadow(0 0 12px rgba(255, 140, 40, .6)); animation: fxd-flicker 3.2s ease-in-out infinite alternate; }
+#fxd .pumpkin svg { width: 100%; height: auto; }
+#fxd .bl.pumpkin { left: 96px; bottom: -6px; transform: none; width: 58px; }
+#fxd .br.pumpkin { right: 16px; bottom: -4px; transform: none; }
+@keyframes fxd-flicker { from { filter: drop-shadow(0 0 7px rgba(255, 130, 30, .45)); } to { filter: drop-shadow(0 0 18px rgba(255, 190, 60, .85)); } }
+#fxd .hl { opacity: .85; filter: drop-shadow(0 0 8px rgba(255, 100, 150, .5)); }
+@media (max-width: 760px) { #fxd .fxd { transform-origin: top left; zoom: .65; } }
+@media (prefers-reduced-motion: reduce) { #fxd .spider, #fxd .pumpkin { animation: none; } }
 
 .rail-btn .dot.run { background: #4ade80; animation: dot-run 1.6s ease-in-out infinite; }
 @keyframes dot-run { 0%, 100% { box-shadow: 0 0 0 3px var(--rail), 0 0 0 3px rgba(74,222,128,0); } 50% { box-shadow: 0 0 0 3px var(--rail), 0 0 10px 4px rgba(74,222,128,.6); } }
