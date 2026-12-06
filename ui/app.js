@@ -1359,6 +1359,7 @@ const SEASON_NAMES = { winter: 'Зима', spring: 'Весна', summer: 'Лет
 /* '' — без эффектов, 'auto' — по датам (праздник, иначе сезон), либо конкретный эффект */
 function activeEvents(t, d = new Date()) {
   const e = t?.event || '';
+  if (t?.style) return [];  // эффекты работают только со стандартным стилем
   if (e === 'auto') return [currentHoliday(d) || currentSeason(d)];
   return EVENTS[e] ? [e] : [];
 }
@@ -1590,11 +1591,11 @@ function settingsHTML() {
         body = `<section class="panel"><h2 class="sec">Звуки</h2>
         <div class="color-row"><div><b>Звуки интерфейса</b><small>Щелчки кнопок, сигналы об успехе и ошибке. У каждого стиля свои звуки: в Windows XP, Windows 98, терминале, Майнкрафте и Aero они подстраиваются под стиль.</small></div><label class="sw"><input type="checkbox" data-act="sound-toggle" ${(S.theme || {}).sound === 'off' ? '' : 'checked'}><i></i></label></div></section>
       <section class="panel"><h2 class="sec">Стиль оформления</h2><div class="presets">${Object.entries(STYLES).map(stTile).join('')}</div>
-        <p class="hint" style="margin-top:10px">${esc((STYLES[t.style || ''] || STYLES['']).desc)}. Стиль меняет не только цвета, но и шрифты, кнопки и рамки.</p></section>
+        <p class="hint" style="margin-top:10px">${esc((STYLES[t.style || ''] || STYLES['']).desc)}. Стиль меняет не только цвета, но и шрифты, кнопки и рамки. Со стилем нельзя включить сезон или праздник: при выборе стиля эффект выключается.</p></section>
       <section class="panel"><h2 class="sec">Цветовые темы</h2><div class="presets">${Object.entries(THEMES).map(tile).join('')}</div></section>
       <section class="panel"><h2 class="sec">Сезоны и праздники</h2>
         <div class="colors">${[['', '🚫', 'Без эффектов', 'Обычный вид'], ['auto', '📅', 'По датам', 'Сейчас: ' + (EVENTS[currentHoliday() || currentSeason()].name) + '. Праздник включается сам, в остальное время действует текущий сезон.'], ...Object.entries(EVENTS).map(([id, e]) => [id, e.emoji, e.name, e.desc])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${(t.event || '') === id ? 'checked' : ''}></label>`).join('')}</div>
-        <p class="hint" style="margin-top:10px">Лёгкие фоновые эффекты поверх любого стиля. Они не мешают кликам и останавливаются, когда окно свёрнуто. Если включено «Уменьшение движения» в Windows, показывается неподвижный кадр.</p></section>
+        <p class="hint" style="margin-top:10px">Лёгкие фоновые эффекты для стандартного стиля: при выборе эффекта стиль возвращается к стандартному. Они не мешают кликам и останавливаются, когда окно свёрнуто. Если включено «Уменьшение движения» в Windows, показывается неподвижный кадр.</p></section>
       <section class="panel"><h2 class="sec">Свои цвета</h2><div class="colors">
         ${row('accent', 'Основной цвет', 'Кнопки, выделение, значки')}
         ${row('play', 'Кнопка «Играть»', 'Цвет главной кнопки')}
@@ -1869,7 +1870,7 @@ const A = {
   },
   'news-reload': () => loadNews(true),
   'sound-toggle': el => { setTheme({ ...(S.theme || {}), sound: el.checked ? 'on' : 'off' }); sfx('toggle'); },
-  'theme-style': el => { setTheme(el.dataset.id ? { ...fxKeep(), style: el.dataset.id } : fxKeep()); render(); },
+  'theme-style': el => { const k = fxKeep(); if (el.dataset.id) delete k.event; setTheme(el.dataset.id ? { ...k, style: el.dataset.id } : k); render(); },
   'theme-preset': el => { setTheme({ ...fxKeep(), preset: el.dataset.id }); render(); },
   'theme-reset': () => { setTheme(fxKeep()); render(); toast('Цвета сброшены', 'ok'); },
   'acct-menu': (el, e) => { e.stopPropagation(); acctMenu($('.acct-btn')); },
@@ -2017,7 +2018,7 @@ document.addEventListener('input', e => {
   if (id === 'lib-q') { S.lib.q = e.target.value; $('#grid').innerHTML = gridHTML(); $('#hero').innerHTML = heroHTML(); }
   else if (id === 'mod-q') { S.modq = e.target.value; drawMods(); }
   else if (id === 'br-q') debouncedBr(e.target.value);
-  else if (id && id.startsWith('th-event-')) { const v = id.slice(9), t = { ...(S.theme || {}) }; if (v === 'off') delete t.event; else t.event = v; setTheme(t); }
+  else if (id && id.startsWith('th-event-')) { const v = id.slice(9), t = { ...(S.theme || {}) }; if (v === 'off') delete t.event; else { t.event = v; delete t.style; } setTheme(t); render(); }
   else if (id && id.startsWith('th-')) { const k = id.slice(3), t = { ...(S.theme || {}), [k]: e.target.value }; delete t.style; setTheme(t); }
 });
 const debouncedBr = debounce(v => { if (S.br) { S.br.q = v.trim(); brSearch(true); } }, 350);
