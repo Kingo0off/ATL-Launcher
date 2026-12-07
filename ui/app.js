@@ -339,7 +339,7 @@ function toast(text, kind = 'info') {
   const box = $('#toasts');
   box.append(el);
   while (box.childElementCount > 4) box.firstChild.remove();
-  const kill = () => el.remove();
+  const kill = () => { if (el.classList.contains('leaving')) return; el.classList.add('leaving'); setTimeout(() => el.remove(), 300); };
   $('button', el).onclick = kill;
   setTimeout(kill, kind === 'error' ? 10000 : 5000);
 }
@@ -2155,6 +2155,7 @@ function render(opts = {}) {
   else if (r.name === 'i') renderInstance(r);
   else go('library');
   if (!opts.soft) $('#main').scrollTop = 0;
+  if (!opts.soft) fxEnter(r);
   if (fid) { const n = document.getElementById(fid); if (n && n !== document.activeElement) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* не текстовое поле */ } } }
 }
 addEventListener('hashchange', () => render());
@@ -2219,3 +2220,33 @@ function hideSplash() {
   checkUpdate(false);
   addEventListener('pagehide', () => navigator.sendBeacon('api/bye', '{}'));
 })();
+
+
+/* ====================== анимации интерфейса ====================== */
+var ENTER_AT = 0;
+function fxEnter(r) {
+  const key = r.name + '/' + (r.key || '') + '/' + (r.tab || '');
+  const v = $('#view');
+  if (!v || key === S.lastView) return;
+  S.lastView = key;
+  ENTER_AT = performance.now();
+  v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
+}
+new MutationObserver(muts => {
+  if (performance.now() - ENTER_AT > 1800) return;
+  for (const m of muts) for (const n of m.addedNodes) {
+    if (n.nodeType !== 1) continue;
+    const items = n.matches('.card, .hit, .shot') ? [n] : [...n.querySelectorAll('.card, .hit, .shot')];
+    items.forEach(el => { if (el.classList.contains('stag')) return; const i = Math.min([...el.parentNode.children].indexOf(el), 14); el.style.setProperty('--i', i); el.classList.add('stag'); });
+  }
+}).observe(document.getElementById('view') || document.body, { childList: true, subtree: true });
+addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('.btn, .card-play, .set-nav button, .tab, .seg button');
+  if (!b || b.disabled || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2;
+  const s = document.createElement('span');
+  s.className = 'ripple';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  b.append(s);
+  setTimeout(() => s.remove(), 650);
+}, true);
