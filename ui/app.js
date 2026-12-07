@@ -2223,7 +2223,7 @@ function hideSplash() {
 
 
 /* ====================== анимации интерфейса ====================== */
-var ENTER_AT = 0;
+var ENTER_AT = 0, STAG_T = 0;
 function fxEnter(r) {
   const key = r.name + '/' + (r.key || '') + '/' + (r.tab || '');
   const v = $('#view');
@@ -2239,14 +2239,15 @@ function fxEnter(r) {
   v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
 }
 new MutationObserver(muts => {
-  if (performance.now() - ENTER_AT > 1800) return;  /* окно: 4 с после смены страницы, 1,8 с после действия */
+  if (performance.now() - ENTER_AT > 1800) return;
   for (const m of muts) for (const n of m.addedNodes) {
     if (n.nodeType !== 1) continue;
     const items = n.matches('.card, .hit, .shot') ? [n] : [...n.querySelectorAll('.card, .hit, .shot')];
+    if (items.length && !STAG_T) STAG_T = setTimeout(() => { ENTER_AT = -1e9; STAG_T = 0; }, 900);
     items.forEach(el => { if (el.classList.contains('stag')) return; const i = Math.min([...el.parentNode.children].indexOf(el), 14); el.style.setProperty('--i', i); el.classList.add('stag'); });
   }
 }).observe(document.getElementById('view') || document.body, { childList: true, subtree: true });
-addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#view [data-act], #view .pg, #view .tab')) ENTER_AT = performance.now(); });
+addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#view .pg, #view .tab, #view [data-act="nav"]')) ENTER_AT = performance.now(); });
 addEventListener('keyup', e => { if (e.target.closest && e.target.closest('#view input')) ENTER_AT = performance.now() + 600; });
 addEventListener('pointerdown', e => {
   const b = e.target.closest && e.target.closest('.btn, .card-play, .set-nav button, .tab, .seg button');
