@@ -1299,3 +1299,16 @@ mod poll_cursor_tests {
         assert_eq!(numeric["lines"], json!(["строка 3"]));
     }
 }
+
+#[cfg(test)]
+mod review_restriction_tests {
+    use super::*;
+    #[test]
+    fn launch_and_ely_login_are_blocked_before_starting_any_task() {
+        let dir = std::env::temp_dir().join(format!("atl-review-test-{}", std::process::id()));
+        let api = Api::new(dir);
+        assert!(api.call("play", &json!({"key":"local:test"})).is_err());
+        assert!(api.run.tasks.lock().unwrap().is_empty());
+        assert!(api.call("accounts.ely_login", &json!({"username":"test","password":"test"})).is_err());
+    }
+}

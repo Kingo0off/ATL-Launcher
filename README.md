@@ -6,7 +6,7 @@
 
 ATL Launcher is a Minecraft launcher for Windows, with separate instances, mod discovery and tools for playing with friends.
 
-> **Temporary restrictions:** We are preparing the launcher for Microsoft authentication review. Signing in through Ely.by and launching Minecraft instances are temporarily disabled. Existing accounts, instances, mods and worlds are preserved. Microsoft sign-in is being prepared and may not yet be available to everyone. The launcher's English interface is still in development.
+> **Temporary restrictions:** We are preparing the launcher for Microsoft authentication review. Signing in through Ely.by and launching Minecraft instances are temporarily disabled. Existing accounts, instances, mods and worlds are preserved. Microsoft sign-in is being prepared and may not yet be available to everyone.
 
 ### Features
 
@@ -14,7 +14,7 @@ ATL Launcher is a Minecraft launcher for Windows, with separate instances, mod d
 - Choose Fabric, Quilt, Forge or NeoForge. The launcher can download the required Java runtime.
 - Browse mods, resource packs, shaders and modpacks from Modrinth and CurseForge. Required dependencies can be installed automatically.
 - Arrange multiplayer sessions using a room code when game launching is available.
-- Customize colors, interface styles, sounds and seasonal decorations.
+- Switch between English and Russian; customize colors, interface styles, sounds and seasonal decorations.
 - View screenshots and update the launcher from its settings.
 
 ### Getting started
@@ -35,7 +35,7 @@ Report issues at [GitHub Issues](https://github.com/Kingo0off/ATL-Launcher/issue
 
 ATL Launcher — лаунчер Minecraft для Windows с отдельными сборками, каталогом модов и инструментами для игры с друзьями.
 
-> **Временные ограничения:** мы готовим лаунчер к проверке для работы со входом Microsoft. Вход через Ely.by и запуск сборок Minecraft временно отключены. Сохранённые аккаунты, сборки, моды и миры остаются на месте. Вход Microsoft подготавливается и может быть доступен пока не всем. Английский интерфейс лаунчера ещё разрабатывается.
+> **Временные ограничения:** мы готовим лаунчер к проверке для работы со входом Microsoft. Вход через Ely.by и запуск сборок Minecraft временно отключены. Сохранённые аккаунты, сборки, моды и миры остаются на месте. Вход Microsoft подготавливается и может быть доступен пока не всем.
 
 ### Возможности
 
@@ -43,7 +43,7 @@ ATL Launcher — лаунчер Minecraft для Windows с отдельными
 - Выбор Fabric, Quilt, Forge или NeoForge. Лаунчер может скачать подходящую Java.
 - Каталоги модов, ресурспаков, шейдеров и сборок Modrinth и CurseForge. Обязательные зависимости могут устанавливаться автоматически.
 - Комнаты с кодом для игры с друзьями, когда запуск игры доступен.
-- Настройка цветов, стилей интерфейса, звуков и сезонных украшений.
+- Переключение между русским и английским, настройка цветов, стилей интерфейса, звуков и сезонных украшений.
 - Просмотр снимков экрана и обновление лаунчера через настройки.
 
 ### Как начать

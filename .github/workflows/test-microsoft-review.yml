@@ -8,4 +8,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p friendlauncher-core --color never
+      - name: Проверка JavaScript и переключения языка
+        run: |
+          node --check ui/app.js
+          node ui/locale.test.cjs
+      - name: Тесты ядра
+        run: cargo test -p friendlauncher-core --color never
