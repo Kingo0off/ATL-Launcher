@@ -1309,8 +1309,11 @@ function drawNews() {
   if (!N.list || !N.list.length) { box.innerHTML = '<div class="empty"><h3>Пока ничего нет</h3><p>Здесь будут появляться описания обновлений.</p></div>'; return; }
   const cur = S.st.version;
   box.innerHTML = N.list.map((n, i) => {
-    const tag = n.version === cur ? '<span class="news-tag cur">У тебя эта версия</span>' : i === 0 && newerVer(n.version, cur) ? '<span class="news-tag new">Новая</span>' : '';
-    return `<article class="panel news-item"><h2 class="sec">ATL Launcher ${esc(n.version)} ${tag}</h2>${n.date ? `<p class="news-date">${esc(newsDate(n.date))}</p>` : ''}<div class="md">${mdHtml(n.body) || '<p class="hint">Описания нет.</p>'}</div>${n.url ? `<p style="margin-top:12px"><button class="btn ghost sm" data-act="open-link" data-url="${esc(n.url)}">${ic('link', 13)} Открыть на GitHub</button></p>` : ''}</article>`;
+    const lines = String(n.body || '').split('\n'), fi = lines.findIndex(l => l.trim()), isFix = fi >= 0 && /^\s*hotfix\b/i.test(lines[fi]);
+    if (isFix) lines[fi] = lines[fi].replace(/^\s*hotfix\s*[:\-–—]?\s*/i, '');
+    const fixTag = isFix ? '<span class="news-tag fix">Hotfix</span> ' : '';
+    const tag = fixTag + (n.version === cur ? '<span class="news-tag cur">У тебя эта версия</span>' : i === 0 && newerVer(n.version, cur) ? '<span class="news-tag new">Новая</span>' : '');
+    return `<article class="panel news-item"><h2 class="sec">ATL Launcher ${esc(n.version)} ${tag}</h2>${n.date ? `<p class="news-date">${esc(newsDate(n.date))}</p>` : ''}<div class="md">${mdHtml(lines.join('\n')) || '<p class="hint">Описания нет.</p>'}</div>${n.url ? `<p style="margin-top:12px"><button class="btn ghost sm" data-act="open-link" data-url="${esc(n.url)}">${ic('link', 13)} Открыть на GitHub</button></p>` : ''}</article>`;
   }).join('');
 }
 const newerVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
@@ -1459,7 +1462,7 @@ function fxSetup() {
     add(22, i => ({ k: 'heartb', x: fxR(0, w), y: fxR(0, h + 60), s: fxR(22, 64), vy: fxR(-40, -16), amp: fxR(10, 30), f: fxR(.25, .6), ph: fxR(0, 6.3), spr: i % 3, a: fxR(.12, .32) }));
     add(7, () => ({ k: 'hearts', x: fxR(0, w), y: fxR(0, h + 60), s: fxR(9, 16), vy: fxR(-34, -18), amp: fxR(8, 20), f: fxR(.3, .7), ph: fxR(0, 6.3), a: fxR(.35, .6) }));
   }
-  fxMakeGlow(); if (id === 'summer') fxRays(); else FX.rays = null;
+  fxMakeGlow();
 }
 function fxMakeGlow() {
   const w = FX.w, h = FX.h, id = FX.id, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
@@ -1467,21 +1470,11 @@ function fxMakeGlow() {
   const m = Math.max(w, h);
   if (id === 'winter' || id === 'newyear') { blob(0, 0, m * .5, 'rgba(150,205,255,A)', .2); blob(w, h, m * .5, 'rgba(170,215,255,A)', .16); if (id === 'newyear') blob(w / 2, 0, m * .4, 'rgba(255,200,110,A)', .08); }
   else if (id === 'spring') { blob(w, h, m * .55, 'rgba(255,190,150,A)', .2); blob(w * .1, 0, m * .45, 'rgba(255,190,220,A)', .12); }
-  else if (id === 'summer') { blob(0, 0, m * .6, 'rgba(255,220,140,A)', .26); blob(w * .08, h * .06, m * .1, 'rgba(255,245,210,A)', .3); }
+  else if (id === 'summer') { blob(w, 0, m * .7, 'rgba(255,214,130,A)', .3); blob(w * .78, h * .12, m * .18, 'rgba(255,240,200,A)', .16); }
   else if (id === 'autumn') { blob(0, h, m * .5, 'rgba(255,140,60,A)', .14); blob(w, 0, m * .45, 'rgba(255,190,80,A)', .1); }
   else if (id === 'halloween') { blob(w * .15, h, m * .5, 'rgba(255,120,40,A)', .16); blob(w * .85, h, m * .5, 'rgba(140,80,230,A)', .18); }
   else if (id === 'valentine') { blob(0, h, m * .5, 'rgba(255,60,110,A)', .18); blob(w, h, m * .5, 'rgba(255,90,150,A)', .16); blob(w / 2, 0, m * .4, 'rgba(255,130,170,A)', .07); }
   FX.glow = c;
-}
-function fxRays() {
-  const w = FX.w, h = FX.h, m = Math.hypot(w, h), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
-  [[.14, .1, .5], [.3, .07, .38], [.5, .09, .3], [.7, .06, .22], [.9, .05, .16]].forEach(([ang, wd, a]) => {
-    const a0 = ang * Math.PI / 2 - wd / 2 * Math.PI / 2 * 1.2, a1 = ang * Math.PI / 2 + wd / 2 * Math.PI / 2 * 1.2;
-    const gr = g.createLinearGradient(0, 0, Math.cos(ang * Math.PI / 2) * m * .8, Math.sin(ang * Math.PI / 2) * m * .8);
-    gr.addColorStop(0, `rgba(255,236,170,${a * .38})`); gr.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = gr;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a0) * m, Math.sin(a0) * m); g.lineTo(Math.cos(a1) * m, Math.sin(a1) * m); g.closePath(); g.fill();
-  });
-  FX.rays = c;
 }
 function fxBat(g, b, t) {
   const s = b.s, flap = Math.sin(t * 14 + b.ph) * .55 + .25; g.save(); g.translate(b.x, b.y); g.scale(b.dir, 1);
@@ -1545,7 +1538,6 @@ function fxFrame(now) {
     }
   }
   g.globalAlpha = 1;
-  if (FX.rays) { g.globalAlpha = .75 + .25 * Math.sin(t * .5); g.drawImage(FX.rays, 0, 0); g.globalAlpha = 1; }
   if (id === 'newyear') fxGarland(g, t);
   if (id === 'halloween') {
     if ((FX.nextBat -= dt) < 0 && FX.bats.length < 2) { FX.nextBat = fxR(8, 18); const dir = Math.random() < .5 ? 1 : -1; FX.bats.push({ x: dir > 0 ? -50 : w + 50, y: fxR(h * .08, h * .35), v: fxR(70, 110) * dir, dir, s: fxR(26, 38), ph: fxR(0, 6.3), by: 0 }); }
@@ -1615,11 +1607,11 @@ function fxHeartLines() {
 function fxDecor(id) {
   const c = (pos, svg, cls = '') => `<div class="fxd ${pos} ${cls}">${svg}</div>`;
   if (id === 'halloween') return c('tl', fxWeb(), 'web') + c('tr', fxWeb(), 'web') + c('tl', fxSpider(), 'spider s1') + c('tr', fxSpider(), 'spider s2') + c('bl', fxPumpkin(), 'pumpkin p1') + c('br', fxPumpkin(), 'pumpkin p2');
-  if (id === 'newyear') return c('tl', fxFir()) + c('tr', fxFir()) + c('bl', fxFrost(170), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
-  if (id === 'valentine') return c('tl', fxHeartLines(), 'hl') + c('tr', fxHeartLines(), 'hl');
-  if (id === 'winter') return c('tl', fxFrost(190), 'frost') + c('tr', fxFrost(190), 'frost') + c('bl', fxFrost(150), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
-  if (id === 'spring') return c('tl', fxSakura()) + c('tr', fxSakura());
-  if (id === 'autumn') return c('tl', fxMaples(0)) + c('tr', fxMaples(1)) + c('br', fxMaples(2));
+  if (id === 'newyear') return c('tl', fxFir(), 'strip') + c('tr', fxFir(), 'strip') + c('bl', fxFrost(170), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
+  if (id === 'valentine') return c('tl', fxHeartLines(), 'hl strip') + c('tr', fxHeartLines(), 'hl strip');
+  if (id === 'winter') return c('tl', fxFrost(190), 'frost strip') + c('tr', fxFrost(190), 'frost strip') + c('bl', fxFrost(150), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
+  if (id === 'spring') return c('tl', fxSakura(), 'strip') + c('tr', fxSakura(), 'strip');
+  if (id === 'autumn') return c('tl', fxMaples(0), 'strip maple') + c('tr', fxMaples(1), 'strip maple') + c('br', fxMaples(2));
   return '';
 }
 function applyFx(t) {
