@@ -1607,11 +1607,11 @@ function fxHeartLines() {
 function fxDecor(id) {
   const c = (pos, svg, cls = '') => `<div class="fxd ${pos} ${cls}">${svg}</div>`;
   if (id === 'halloween') return c('tl', fxWeb(), 'web') + c('tr', fxWeb(), 'web') + c('tl', fxSpider(), 'spider s1') + c('tr', fxSpider(), 'spider s2') + c('bl', fxPumpkin(), 'pumpkin p1') + c('br', fxPumpkin(), 'pumpkin p2');
-  if (id === 'newyear') return c('tl', fxFir(), 'strip') + c('tr', fxFir(), 'strip') + c('bl', fxFrost(170), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
-  if (id === 'valentine') return c('tl', fxHeartLines(), 'hl strip') + c('tr', fxHeartLines(), 'hl strip');
-  if (id === 'winter') return c('tl', fxFrost(190), 'frost strip') + c('tr', fxFrost(190), 'frost strip') + c('bl', fxFrost(150), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
-  if (id === 'spring') return c('tl', fxSakura(), 'strip') + c('tr', fxSakura(), 'strip');
-  if (id === 'autumn') return c('tl', fxMaples(0), 'strip maple') + c('tr', fxMaples(1), 'strip maple') + c('br', fxMaples(2));
+  if (id === 'newyear') return c('bl', fxFrost(170), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
+  if (id === 'valentine') return '';
+  if (id === 'winter') return c('tl', fxFrost(190), 'frost') + c('tr', fxFrost(190), 'frost') + c('bl', fxFrost(150), 'frost') + c('br', fxFrost(170), 'frost') + '<div class="fxd-edge frost-edge"></div>';
+  if (id === 'spring') return '';
+  if (id === 'autumn') return c('br', fxMaples(2));
   return '';
 }
 function applyFx(t) {
