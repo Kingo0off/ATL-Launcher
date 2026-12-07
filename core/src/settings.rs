@@ -71,6 +71,11 @@ pub fn clean_theme(v: &Value) -> Result<Value, String> {
                 }
                 out.insert(k.clone(), json!(t));
             }
+            "lang" => {
+                let t = val.as_str().ok_or("Language must be a string")?;
+                if !matches!(t, "ru" | "en") { return Err("Unknown language".into()); }
+                out.insert(k.clone(), json!(t));
+            }
             "sound" => {
                 let t = val.as_str().ok_or("Звук должен быть строкой")?;
                 if !matches!(t, "on" | "off") {
@@ -110,4 +115,15 @@ pub fn clean_theme(v: &Value) -> Result<Value, String> {
         }
     }
     Ok(Value::Object(out))
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::*;
+    #[test]
+    fn supported_languages_survive_theme_validation() {
+        assert_eq!(clean_theme(&json!({"lang":"ru"})).unwrap()["lang"], "ru");
+        assert_eq!(clean_theme(&json!({"lang":"en"})).unwrap()["lang"], "en");
+        assert!(clean_theme(&json!({"lang":"unknown"})).is_err());
+    }
 }

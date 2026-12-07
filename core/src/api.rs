@@ -742,7 +742,7 @@ impl Api {
                 };
                 Ok(json!({"tasks": tasks, "progress": progress, "notice": nid, "notices": notes}))
             }
-            "play" => self.play(pstr(p, "key")?),
+            "play" => Err("Запуск сборок временно приостановлен на время проверки Microsoft. Сборки и миры сохранены.".into()),
             "stop" => {
                 if let Some(t) = self.run.tasks.lock().ok().and_then(|t| t.get(pstr(p, "key").unwrap_or("")).cloned()) {
                     if t.phase() == "running" {
@@ -786,12 +786,7 @@ impl Api {
                 accounts::remove(&self.dir, pstr(p, "uuid")?, popt(p, "type")).map_err(|e| e.to_string())?;
                 Ok(json!({}))
             }
-            "accounts.ely_login" => {
-                let acc = crate::auth::ely_login(&self.endpoints, popt(p, "username").trim(), popt(p, "password"), popt(p, "totp").trim())?;
-                crate::auth::upsert_account(&self.dir, &acc);
-                self.select_account(acc["uuid"].as_str().unwrap_or(""));
-                Ok(json!({"name": acc["name"]}))
-            }
+            "accounts.ely_login" => Err("Вход через Ely.by временно недоступен на время проверки Microsoft. Сохранённые аккаунты, сборки и миры не удаляются.".into()),
             "accounts.ms_start" => self.ms_start(popt(p, "mode")),
             "accounts.ms_status" => Ok(self
                 .ms_flow
@@ -1302,5 +1297,18 @@ mod poll_cursor_tests {
         assert_eq!(next_log["lines"], json!(["строка 3"]));
         let numeric = api.call("log", &json!({"key": "local:pack", "since": 2})).unwrap();
         assert_eq!(numeric["lines"], json!(["строка 3"]));
+    }
+}
+
+#[cfg(test)]
+mod review_restriction_tests {
+    use super::*;
+    #[test]
+    fn launch_and_ely_login_are_blocked_before_starting_any_task() {
+        let dir = std::env::temp_dir().join(format!("atl-review-test-{}", std::process::id()));
+        let api = Api::new(dir);
+        assert!(api.call("play", &json!({"key":"local:test"})).is_err());
+        assert!(api.run.tasks.lock().unwrap().is_empty());
+        assert!(api.call("accounts.ely_login", &json!({"username":"test","password":"test"})).is_err());
     }
 }

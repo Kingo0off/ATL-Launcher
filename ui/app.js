@@ -169,11 +169,11 @@ function setOffline(v) { $('#offline').hidden = !v; }
 
 async function request(url, opts) {
   let r;
-  try { r = await fetch(url, opts); } catch (e) { setOffline(true); throw new Error('Нет связи с лаунчером. Возможно, он был закрыт — запусти его снова.'); }
+  try { r = await fetch(url, opts); } catch (e) { setOffline(true); throw new Error(tr("Нет связи с лаунчером. Возможно, он был закрыт — запусти его снова.","There is no connection with the launcher. It may have been closed - open it again.")); }
   setOffline(false);
   let j = {};
   try { j = await r.json(); } catch (e) { /* пустой ответ */ }
-  if (!r.ok) throw new Error(j.error || `Ошибка ${r.status}`);
+  if (!r.ok) throw new Error(j.error || `${tr("Ошибка ","Error ")}${r.status}`);
   return j;
 }
 const api = (name, body) => request('api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
@@ -182,22 +182,22 @@ async function upload(kind, query, file) {
   return request('upload/' + kind + '?' + new URLSearchParams({ ...query, name: file.name }), { method: 'POST', body: file });
 }
 
-const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? b : c; };
+const plural = (n, a, b, c) => { if (S.theme?.lang === 'en') return n === 1 ? a : c; const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? b : c; };
 function fmtDur(s) {
   if (!s) return '—';
-  if (s < 60) return 'меньше минуты';
+  if (s < 60) return tr("меньше минуты","less than a minute");
   const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-  return h ? `${h} ч${m ? ` ${m} мин` : ''}` : `${m} мин`;
+  return h ? `${h}${tr(" ч"," h")}${m ? ` ${m}${tr(" мин"," min")}` : ''}` : `${m}${tr(" мин"," min")}`;
 }
 function fmtAgo(ts) {
-  if (!ts) return 'Ещё не запускали';
+  if (!ts) return tr("Ещё не запускали","Haven't launched yet");
   const d = Date.now() / 1000 - ts;
-  if (d < 90) return 'Только что';
-  if (d < 3600) return `${Math.floor(d / 60)} мин назад`;
-  if (d < 86400) return `${Math.floor(d / 3600)} ч назад`;
+  if (d < 90) return tr("Только что","Just now");
+  if (d < 3600) return `${Math.floor(d / 60)}${tr(" мин назад"," min ago")}`;
+  if (d < 86400) return `${Math.floor(d / 3600)}${tr(" ч назад"," hours ago")}`;
   const days = Math.floor(d / 86400);
-  if (days === 1) return 'Вчера';
-  if (days < 14) return `${days} ${plural(days, 'день', 'дня', 'дней')} назад`;
+  if (days === 1) return tr("Вчера","Yesterday");
+  if (days < 14) return `${days} ${plural(days, tr("день","day"), tr("дня","day"), tr("дней","days"))}${tr(" назад"," back")}`;
   return new Date(ts * 1000).toLocaleDateString('ru-RU');
 }
 function fmtSize(b) {
@@ -286,14 +286,14 @@ function iconArt(it, preview) {
 async function squareIcon(file) {
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Не удалось прочитать картинку')); i.src = url; });
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(tr("Не удалось прочитать картинку","Couldn't read the picture"))); i.src = url; });
     const w = img.naturalWidth, h = img.naturalHeight;
-    if (!w || !h) throw new Error('Пустая картинка');
+    if (!w || !h) throw new Error(tr("Пустая картинка","Blank picture"));
     const side = Math.min(w, h), c = document.createElement('canvas');
     c.width = c.height = 256;
     c.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 256, 256);
     const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
-    if (!blob) throw new Error('Не удалось обработать картинку');
+    if (!blob) throw new Error(tr("Не удалось обработать картинку","Failed to process the image"));
     return { blob, data: c.toDataURL('image/png') };
   } finally { URL.revokeObjectURL(url); }
 }
@@ -306,7 +306,7 @@ function renderIconPicker() {
   box.hidden = !c.open;
   if (!c.open) { box.innerHTML = ''; return; }
   const seeds = PIX_SEEDS.includes(c.icon_seed) ? PIX_SEEDS : [c.icon_seed, ...PIX_SEEDS];
-  box.innerHTML = `<div class="glyph-grid">${seeds.map(sd => `<button type="button" class="gl ${c.icon === '' && c.icon_seed === sd ? 'on' : ''}" style="${palVars(pal(sd))}" data-act="icon-seed" data-s="${esc(sd)}" aria-pressed="${c.icon === '' && c.icon_seed === sd}" title="Выбрать значок">${art(sd)}</button>`).join('')}</div>`;
+  box.innerHTML = `<div class="glyph-grid">${seeds.map(sd => `<button type="button" class="gl ${c.icon === '' && c.icon_seed === sd ? 'on' : ''}" style="${palVars(pal(sd))}" data-act="icon-seed" data-s="${esc(sd)}" aria-pressed="${c.icon === '' && c.icon_seed === sd}${tr("\" title=\"Выбрать значок\">","\" title=\"Select icon\">")}${art(sd)}</button>`).join('')}</div>`;
 }
 
 /* ====================== состояние ====================== */
@@ -335,7 +335,7 @@ function toast(text, kind = 'info') {
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
   if (kind === 'ok') sfx('ok'); else if (kind === 'error') sfx('error');
-  el.innerHTML = `<span>${esc(text)}</span><button aria-label="Закрыть">${ic('x', 15)}</button>`;
+  el.innerHTML = `<span>${esc(text)}${tr("</span><button aria-label=\"Закрыть\">","</span><button aria-label=\"Close\">")}${ic('x', 15)}</button>`;
   const box = $('#toasts');
   box.append(el);
   while (box.childElementCount > 4) box.firstChild.remove();
@@ -349,7 +349,7 @@ function modal({ title, body, foot = '', wide = false, onMount }) {
   sfx('open');
   const root = $('#modal-root');
   root.innerHTML = `<div class="backdrop" data-act="modal-bg"><div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
-    <div class="modal-head"><h2>${esc(title)}</h2><button class="btn ghost sq" data-act="modal-close" aria-label="Закрыть">${ic('x')}</button></div>
+    <div class="modal-head"><h2>${esc(title)}${tr("</h2><button class=\"btn ghost sq\" data-act=\"modal-close\" aria-label=\"Закрыть\">","</h2><button class=\"btn ghost sq\" data-act=\"modal-close\" aria-label=\"Close\">")}${ic('x')}</button></div>
     <div class="modal-body">${body}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ''}</div></div>`;
   const first = $('input:not([type=checkbox]):not([type=file]), select, textarea', root);
   if (first) first.focus();
@@ -369,11 +369,11 @@ function popAt(anchor, html, { right = false, up = false } = {}) {
   pop.style.cssText = `left:${left}px;top:${top}px`;
   return pop;
 }
-function confirmBox({ title, text, ok = 'Подтвердить', danger = false }) {
+function confirmBox({ title, text, ok = tr("Подтвердить","Confirm"), danger = false }) {
   return new Promise(resolve => {
     modal({
       title, body: `<p>${text}</p>`,
-      foot: `<button class="btn" data-act="modal-close">Отмена</button><button class="btn ${danger ? 'danger' : 'primary'}" id="cb-ok">${esc(ok)}</button>`,
+      foot: `${tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn ","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn ")}${danger ? 'danger' : 'primary'}" id="cb-ok">${esc(ok)}</button>`,
       onMount: m => { $('#cb-ok', m).onclick = () => { closeModal(); resolve(true); }; },
     });
     const bg = $('#modal-root .backdrop');
@@ -382,13 +382,13 @@ function confirmBox({ title, text, ok = 'Подтвердить', danger = false
     void bg;
   });
 }
-function askText({ title, label, value = '', ok = 'Готово' }) {
+function askText({ title, label, value = '', ok = tr("Готово","Ready") }) {
   return new Promise(resolve => {
     let done = false;
     const finish = v => { if (!done) { done = true; resolve(v); } };
     modal({
       title, body: `<label class="fld"><span>${esc(label)}</span><input type="text" id="at-in" value="${esc(value)}" maxlength="60"></label>`,
-      foot: `<button class="btn" data-act="modal-close">Отмена</button><button class="btn primary" id="at-ok">${esc(ok)}</button>`,
+      foot: `${tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"at-ok\">","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"at-ok\">")}${esc(ok)}</button>`,
       onMount: m => {
         const go_ = () => { const v = $('#at-in', m).value.trim(); if (v) { finish(v); closeModal(); } };
         $('#at-ok', m).onclick = go_;
@@ -430,28 +430,25 @@ const chips = it => `<div class="chips"><span class="chip">Minecraft ${esc(it.mc
 
 function playBtn(it, size = '') {
   const k = esc(it.key);
-  if (it.phase === 'running') return `<button class="btn stop ${size}" data-act="stop" data-key="${k}">${ic('stop')} Остановить</button>`;
-  if (it.phase === 'preparing') return `<button class="btn play ${size}" disabled><span class="spin"></span> Подготовка…</button>`;
-  const label = 'Играть';
-  return `<button class="btn play ${size}" data-act="play" data-key="${k}">${ic('play')} ${label}</button>`;
+  if (it.phase === 'running') return `<button class="btn stop ${size}" data-act="stop" data-key="${k}">${ic('stop')}${tr(" Остановить</button>"," Stop</button>")}`;
+  if (it.phase === 'preparing') return `<button class="btn play ${size}${tr("\" disabled><span class=\"spin\"></span> Подготовка…</button>","\" disabled><span class=\"spin\"></span> Preparation…</button>")}`;
+  const label = tr('Временно недоступно', 'Temporarily unavailable');
+  return `<button class="btn play ${size}" disabled title="${tr('Запуск временно приостановлен', 'Launching is temporarily paused')}">${ic('play')} ${label}</button>`;
 }
 
 /* ====================== рейка ====================== */
 function renderRail(r) {
   const acc = curAccount();
   const running = S.st.instances.some(i => i.phase === 'running' || i.phase === 'preparing');
-  const item = (name, icon, label, on) => `<button class="rail-btn ${on ? 'on' : ''}" data-act="nav" data-to="${name}" title="${label}">${ic(icon, 22)}<span>${label}</span>${name === 'library' && running ? '<i class="dot run" title="Игра запущена"></i>' : name === 'news' && newsUnread() ? '<i class="dot" title="Есть новости"></i>' : name === 'settings' && S.upd && S.upd.available ? '<i class="dot" title="Есть обновление"></i>' : ''}</button>`;
+  const item = (name, icon, label, on) => `<button class="rail-btn ${on ? 'on' : ''}" data-act="nav" data-to="${name}" title="${label}">${ic(icon, 22)}<span>${label}</span>${name === 'library' && running ? tr("<i class=\"dot run\" title=\"Игра запущена\"></i>","<i class=\"dot run\" title=\"The game has started\"></i>") : name === 'news' && newsUnread() ? tr("<i class=\"dot\" title=\"Есть новости\"></i>","<i class=\"dot\" title=\"There is news\"></i>") : name === 'settings' && S.upd && S.upd.available ? tr("<i class=\"dot\" title=\"Есть обновление\"></i>","<i class=\"dot\" title=\"There is an update\"></i>") : ''}</button>`;
   $('#rail').innerHTML = `${LOGO}
-    ${item('library', 'grid', 'Библиотека', r.name === 'library' || r.name === 'i')}
-    ${item('discover', 'compass', 'Обзор', r.name === 'discover')}
-    ${item('shots', 'image', 'Снимки', r.name === 'shots')}
-    ${item('skins', 'shirt', 'Скины', r.name === 'skins').replace('</button>', '<i class="soon-tag">скоро</i></button>')}
-    ${item('network', 'globe', 'Сеть', r.name === 'network')}
-    ${item('news', 'news', 'Новости', r.name === 'news')}
-    ${item('settings', 'sliders', 'Настройки', r.name === 'settings')}
-    <div class="grow"></div>
-    <button class="rail-btn support" data-act="open-url" data-url="https://boosty.to/kingo0offf" title="Поддержать проект на Boosty">${ic('heart', 22)}<span>Поддержать</span></button>
-    <button class="acct-btn ${acc ? '' : 'no-acct'}" data-act="acct-menu" title="${acc ? esc(acc.name) : 'Добавить аккаунт'}">${acc ? avatar(acc) : ic('user', 22)}</button>`;
+    ${item('library', 'grid', tr('Библиотека', 'Library'), r.name === 'library' || r.name === 'i')}
+    ${item('discover', 'compass', tr('Обзор', 'Discover'), r.name === 'discover')}
+    ${item('shots', 'image', tr('Снимки', 'Screenshots'), r.name === 'shots')}
+    ${item('skins', 'shirt', tr('Скины', 'Skins'), r.name === 'skins').replace('</button>', tr("<i class=\"soon-tag\">скоро</i></button>","<i class=\"soon-tag\">soon</i></button>"))}
+    ${item('network', 'globe', tr('Сеть', 'Network'), r.name === 'network')}
+    ${item('news', 'news', tr('Новости', 'News'), r.name === 'news')}
+    ${item('settings', 'sliders', tr('Настройки', 'Settings'), r.name === 'settings')}${tr("\n    <div class=\"grow\"></div>\n    <button class=\"rail-btn support\" data-act=\"open-url\" data-url=\"https://boosty.to/kingo0offf\" title=\"Поддержать проект на Boosty\">","\n    <div class=\"grow\"></div>\n    <button class=\"rail-btn support\" data-act=\"open-url\" data-url=\"https://boosty.to/kingo0offf\" title=\"Support the project on Boosty\">")}${ic('heart', 22)}${tr("<span>Поддержать</span></button>\n    <button class=\"acct-btn ","<span>Support</span></button>\n    <button class=\"acct-btn ")}${acc ? '' : 'no-acct'}" data-act="acct-menu" title="${acc ? esc(acc.name) : tr("Добавить аккаунт","Add account")}">${acc ? avatar(acc) : ic('user', 22)}</button>`;
   hydrateAvatars($('#rail'));
 }
 
@@ -472,11 +469,11 @@ function cardHTML(it) {
   const k = esc(it.key), running = it.phase === 'running', prep = it.phase === 'preparing';
   const tag = '';
 
-  const live = running ? '<span class="live">Запущена</span>' : prep ? '<span class="live prep">Готовится</span>' : '';
+  const live = running ? tr("<span class=\"live\">Запущена</span>","<span class=\"live\">Launched</span>") : prep ? tr("<span class=\"live prep\">Готовится</span>","<span class=\"live prep\">Getting ready</span>") : '';
   const meta = fmtAgo(it.last_played);
   const btn = running
-    ? `<button class="card-play stop always" data-act="stop" data-key="${k}" title="Остановить">${ic('stop', 18)}</button>`
-    : prep ? '' : `<button class="card-play" data-act="play" data-key="${k}" title="Играть">${ic('play', 20)}</button>`;
+    ? `<button class="card-play stop always" data-act="stop" data-key="${k}${tr("\" title=\"Остановить\">","\" title=\"Stop\">")}${ic('stop', 18)}</button>`
+    : prep ? '' : `${tr("<button class=\"card-play\" disabled title=\"Запуск временно приостановлен\">","<button class=\"card-play\" disabled title=\"The launch is temporarily suspended\">")}${ic('play', 20)}</button>`;
   return `<article class="card" style="${iconVars(it)}" data-act="open" data-key="${k}" tabindex="0" role="link" aria-label="${esc(it.name)}">
     <div class="card-art">${iconArt(it)}${tag}${live}${btn}</div>
     <div class="card-body"><h3 title="${esc(it.name)}">${esc(it.name)}</h3>${chips(it)}<div class="meta">${ic('clock', 13)}${esc(meta)}</div></div></article>`;
@@ -484,51 +481,46 @@ function cardHTML(it) {
 function gridHTML() {
   const a = libItems();
   if (!S.st.instances.length) {
-    return `<div class="empty">${art('empty-state')}<h3>Здесь появятся твои сборки</h3><p>Создай первую или импортируй готовую с Modrinth.</p>
-      <div style="margin-top:18px;display:flex;gap:10px;justify-content:center"><button class="btn primary" data-act="create">${ic('plus')} Новая сборка</button><button class="btn" data-act="nav" data-to="discover">${ic('compass')} Найти сборку</button></div></div>`;
+    return `<div class="empty">${art('empty-state')}${tr("<h3>Здесь появятся твои сборки</h3><p>Создай первую или импортируй готовую с Modrinth.</p>\n      <div style=\"margin-top:18px;display:flex;gap:10px;justify-content:center\"><button class=\"btn primary\" data-act=\"create\">","<h3>Your builds will appear here</h3><p>Create your first one or import one from Modrinth.</p>\n      <div style=\"margin-top:18px;display:flex;gap:10px;justify-content:center\"><button class=\"btn primary\" data-act=\"create\">")}${ic('plus')}${tr(" Новая сборка</button><button class=\"btn\" data-act=\"nav\" data-to=\"discover\">"," New build</button><button class=\"btn\" data-act=\"nav\" data-to=\"discover\">")}${ic('compass')}${tr(" Найти сборку</button></div></div>"," Find assembly</button></div></div>")}`;
   }
-  if (!a.length) return `<div class="empty"><h3>Ничего не нашлось</h3><p>Попробуй другой запрос или смени фильтр.</p></div>`;
-  return `<div class="grid">${a.map(cardHTML).join('')}${!S.lib.q ? `<button class="card new-card" data-act="create">${ic('plus', 26)}Новая сборка</button>` : ''}</div>`;
+  if (!a.length) return `<div class="empty"><h3>${tr("Ничего не нашлось","No results")}</h3><p>${tr("Попробуй другой запрос или смени фильтр.","Try a different search or filter.")}</p></div>`;
+  return `<div class="grid">${a.map(cardHTML).join('')}${!S.lib.q ? `<button class="card new-card" data-act="create">${ic('plus', 26)}${tr("Новая сборка</button>","New build</button>")}` : ''}</div>`;
 }
 function heroHTML() {
   if (!curAccount()) {
-    return `<section class="onboard"><div><h2>Начни с аккаунта</h2><p>Войди через Ely.by — после этого любую сборку можно запускать одной кнопкой.</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ely-login">Войти через Ely.by</button></div></section>`;
+    return `<section class="onboard"><div><h2>${tr("Начни с аккаунта","Get started with an account")}</h2><p>${tr("Войди через Microsoft. Запуск сборок временно приостановлен на время проверки.","Sign in with Microsoft. Launching instances is temporarily paused during the review.")}</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${tr("Войти через Microsoft","Sign in with Microsoft")}</button></div></section>`;
   }
   if (S.lib.q) return '';
   const it = [...S.st.instances].filter(i => i.last_played).sort((a, b) => b.last_played - a.last_played)[0];
   if (!it) return '';
-  return `<section class="hero" style="${iconVars(it)}"><div>${iconArt(it)}</div>
-    <div><div class="over">Продолжить</div><h2>${esc(it.name)}</h2>${chips(it)}</div>${playBtn(it, 'lg')}</section>`;
+  return `<section class="hero" style="${iconVars(it)}"><div>${iconArt(it)}${tr("</div>\n    <div><div class=\"over\">Продолжить</div><h2>","</div>\n    <div><div class=\"over\">Continue</div><h2>")}${esc(it.name)}</h2>${chips(it)}</div>${playBtn(it, 'lg')}</section>`;
 }
 function libraryHTML() {
   const n = S.st.instances.length;
-  return `<div class="page"><div class="page-head"><div><h1>Библиотека</h1><p class="sub">${n ? `${n} ${plural(n, 'сборка', 'сборки', 'сборок')}` : 'Пока пусто'}</p></div>
-    <div class="head-actions"><button class="btn" data-act="import">${ic('download')} Импорт</button><button class="btn primary" data-act="create">${ic('plus')} Новая сборка</button></div></div>
-    <div id="hero">${heroHTML()}</div>
-    <div class="toolbar"><div class="search">${ic('search', 16)}<input type="search" id="lib-q" placeholder="Поиск по сборкам" value="${esc(S.lib.q)}" autocomplete="off"></div>
-      <select id="lib-sort" aria-label="Сортировка">${[['recent', 'Недавние'], ['name', 'По имени'], ['time', 'По времени игры']].map(([k, t]) => `<option value="${k}" ${S.lib.sort === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+  return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Библиотека</h1><p class=\"sub\">","<div class=\"page\"><div class=\"page-head\"><div><h1>Library</h1><p class=\"sub\">")}${n ? `${n} ${plural(n, tr("сборка","assembly"), tr("сборки","assemblies"), tr("сборок","assemblies"))}` : tr("Пока пусто","Empty for now")}</p></div>
+    <div class="head-actions"><button class="btn" data-act="import">${ic('download')}${tr(" Импорт</button><button class=\"btn primary\" data-act=\"create\">"," Import</button><button class=\"btn primary\" data-act=\"create\">")}${ic('plus')}${tr(" Новая сборка</button></div></div>\n    <div id=\"hero\">"," New build</button></div></div>\n    <div id=\"hero\">")}${heroHTML()}</div>
+    <div class="toolbar"><div class="search">${ic('search', 16)}<input type="search" id="lib-q" placeholder="${tr("Поиск по сборкам","Search instances")}" value="${esc(S.lib.q)}${tr("\" autocomplete=\"off\"></div>\n      <select id=\"lib-sort\" aria-label=\"Сортировка\">","\" autocomplete=\"off\"></div>\n      <select id=\"lib-sort\" aria-label=\"Sorting\">")}${[['recent', tr("Недавние","Recent")], ['name', tr("По имени","By name")], ['time', tr("По времени игры","By game time")]].map(([k, t]) => `<option value="${k}" ${S.lib.sort === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div id="grid">${gridHTML()}</div></div>`;
 }
 
 /* ====================== страница сборки ====================== */
 function instActions(it) {
-  return `${playBtn(it, 'lg')}<button class="btn sq" data-act="inst-folder" data-key="${esc(it.key)}" title="Открыть папку">${ic('folder')}</button>
-    ${it.kind === 'local' ? `<button class="btn sq" data-act="inst-menu" data-key="${esc(it.key)}" title="Ещё">${ic('more')}</button>` : ''}`;
+  return `${playBtn(it, 'lg')}<button class="btn sq" data-act="inst-folder" data-key="${esc(it.key)}${tr("\" title=\"Открыть папку\">","\" title=\"Open folder\">")}${ic('folder')}</button>
+    ${it.kind === 'local' ? `<button class="btn sq" data-act="inst-menu" data-key="${esc(it.key)}${tr("\" title=\"Ещё\">","\" title=\"More\">")}${ic('more')}</button>` : ''}`;
 }
 function renderInstance(r) {
   const it = getItem(r.key);
   if (!it) {
-    $('#view').innerHTML = `<div class="page"><button class="back" data-act="nav" data-to="library">${ic('back')} Библиотека</button><div class="empty"><h3>Сборка не найдена</h3><p>Возможно, её удалили или сервер сборок сейчас недоступен.</p></div></div>`;
+    $('#view').innerHTML = `<div class="page"><button class="back" data-act="nav" data-to="library">${ic('back')}${tr(" Библиотека</button><div class=\"empty\"><h3>Сборка не найдена</h3><p>Возможно, её удалили или сервер сборок сейчас недоступен.</p></div></div>"," Library</button><div class=\"empty\"><h3>Assembly not found</h3><p>It may have been removed or the build server is currently unavailable.</p></div></div>")}`;
     return;
   }
   const tabs = it.kind === 'local'
-    ? [['overview', 'Обзор'], ['mods', 'Моды'], ['add', 'Добавить'], ['worlds', 'Миры'], ['log', 'Журнал'], ['settings', 'Настройки']]
-    : [['overview', 'Обзор'], ['mods', 'Моды'], ['worlds', 'Миры'], ['log', 'Журнал']];
+    ? [['overview', tr("Обзор","Review")], ['mods', tr("Моды","Mods")], ['add', tr("Добавить","Add")], ['worlds', tr("Миры","Worlds")], ['log', tr("Журнал","Magazine")], ['settings', tr("Настройки","Settings")]]
+    : [['overview', tr("Обзор","Review")], ['mods', tr("Моды","Mods")], ['worlds', tr("Миры","Worlds")], ['log', tr("Журнал","Magazine")]];
   const tab = tabs.some(t => t[0] === r.tab) ? r.tab : 'overview';
   $('#view').innerHTML = `<div class="page" style="${iconVars(it)}">
-    <button class="back" data-act="nav" data-to="library">${ic('back')} Библиотека</button>
-    <div class="inst-head"><div class="inst-icon">${iconArt(it)}</div>
+    <button class="back" data-act="nav" data-to="library">${ic('back')}${tr(" Библиотека</button>\n    <div class=\"inst-head\"><div class=\"inst-icon\">"," Library</button>\n    <div class=\"inst-head\"><div class=\"inst-icon\">")}${iconArt(it)}</div>
       <div class="inst-title"><h1>${esc(it.name)}</h1>${chips(it)}</div><div class="inst-actions" id="inst-actions">${instActions(it)}</div></div>
     <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button class="tab ${k === tab ? 'on' : ''}" role="tab" data-act="tab" data-tab="${k}">${t}${k === 'mods' && it.kind === 'local' ? `<span class="n">${it.mods}</span>` : ''}</button>`).join('')}</div>
     <div id="tabbody"></div></div>`;
@@ -546,26 +538,13 @@ async function tabOverview(it, el) {
   const [m, w] = await Promise.all([api('mods.list', { key: it.key }), api('worlds.list', { key: it.key })]);
   if (!$('#tabbody')) return;
   const on = m.mods.filter(x => x.enabled).length;
-  const ram = it.kind === 'local' ? (it.ram_mb ? `${it.ram_mb} МБ` : `Общая, ${S.st.settings.ram_mb} МБ`) : 'Общая';
+  const ram = it.kind === 'local' ? (it.ram_mb ? `${it.ram_mb}${tr(" МБ"," MB")}` : `${tr("Общая, ","General, ")}${S.st.settings.ram_mb}${tr(" МБ"," MB")}`) : tr("Общая","General");
   const vanilla = (it.loader?.type || 'vanilla') === 'vanilla';
   el.innerHTML = `
-    ${!curAccount() ? `<div class="note">Чтобы играть, <a href="#" data-act="acct-menu">добавь аккаунт</a> Ely.by.</div>` : ''}
-    ${it.kind === 'local' && vanilla && m.mods.length ? '<div class="note warn">В сборке есть моды, но загрузчик не выбран — они не заработают. Выбери Fabric, Quilt, Forge или NeoForge на вкладке «Настройки».</div>' : ''}
-    <div class="stats">
-      <div class="stat"><span>Последний запуск</span><b>${esc(fmtAgo(it.last_played))}</b></div>
-      <div class="stat"><span>Время в игре</span><b>${esc(fmtDur(it.playtime_s))}</b></div>
-      <div class="stat"><span>Моды</span><b>${m.mods.length ? `${on} из ${m.mods.length}` : 'нет'}</b></div>
-      <div class="stat"><span>Миры</span><b>${w.worlds.length || 'нет'}</b></div></div>
-    <div class="cols"><section class="panel"><h2 class="sec">Сведения</h2><dl class="kv">
-        <dt>Minecraft</dt><dd>${esc(it.mc_version)}</dd><span></span>
-        <dt>Загрузчик</dt><dd>${esc(it.loader_label)}</dd><span></span>
-        <dt>Память</dt><dd>${esc(ram)}</dd><span></span>
-        ${it.java_args ? `<dt>Аргументы JVM</dt><dd>${esc(it.java_args)}</dd><span></span>` : ''}
-        <dt>Папка игры</dt><dd>Миры, моды, настройки</dd><button class="btn sm" data-act="inst-folder" data-key="${esc(it.key)}">Открыть</button></dl></section>
-      <section class="panel"><h2 class="sec">Действия</h2><div class="action-list">
-        ${it.kind === 'local' ? `<button class="btn" data-act="inst-export" data-key="${esc(it.key)}">${ic('upload')} Экспорт в .zip</button>
-          <button class="btn" data-act="inst-dup" data-key="${esc(it.key)}">${ic('copy')} Сделать копию</button>` : `<button class="btn" data-act="inst-folder" data-key="${esc(it.key)}">${ic('folder')} Открыть папку</button>`}
-        <button class="btn" data-act="tab" data-tab="log">${ic('terminal')} Журнал игры</button></div></section></div>`;
+    ${!curAccount() ? `${tr("<div class=\"note\">Чтобы играть, <a href=\"#\" data-act=\"acct-menu\">добавь аккаунт</a> Microsoft.</div>","<div class=\"note\">To play <a href=\"#\" data-act=\"acct-menu\">add an account</a> Microsoft.</div>")}` : ''}
+    ${it.kind === 'local' && vanilla && m.mods.length ? tr("<div class=\"note warn\">В сборке есть моды, но загрузчик не выбран — они не заработают. Выбери Fabric, Quilt, Forge или NeoForge на вкладке «Настройки».</div>","<div class=\"note warn\">The assembly contains mods, but the loader is not selected - they will not work. Select Fabric, Quilt, Forge or NeoForge from the Settings tab.</div>") : ''}${tr("\n    <div class=\"stats\">\n      <div class=\"stat\"><span>Последний запуск</span><b>","\n    <div class=\"stats\">\n      <div class=\"stat\"><span>Last run</span><b>")}${esc(fmtAgo(it.last_played))}${tr("</b></div>\n      <div class=\"stat\"><span>Время в игре</span><b>","</b></div>\n      <div class=\"stat\"><span>Time in game</span><b>")}${esc(fmtDur(it.playtime_s))}${tr("</b></div>\n      <div class=\"stat\"><span>Моды</span><b>","</b></div>\n      <div class=\"stat\"><span>Mods</span><b>")}${m.mods.length ? `${on}${tr(" из "," of ")}${m.mods.length}` : tr("нет","No")}${tr("</b></div>\n      <div class=\"stat\"><span>Миры</span><b>","</b></div>\n      <div class=\"stat\"><span>Worlds</span><b>")}${w.worlds.length || tr("нет","No")}${tr("</b></div></div>\n    <div class=\"cols\"><section class=\"panel\"><h2 class=\"sec\">Сведения</h2><dl class=\"kv\">\n        <dt>Minecraft</dt><dd>","</b></div></div>\n    <div class=\"cols\"><section class=\"panel\"><h2 class=\"sec\">Intelligence</h2><dl class=\"kv\">\n        <dt>Minecraft</dt><dd>")}${esc(it.mc_version)}${tr("</dd><span></span>\n        <dt>Загрузчик</dt><dd>","</dd><span></span>\n        <dt>Loader</dt><dd>")}${esc(it.loader_label)}${tr("</dd><span></span>\n        <dt>Память</dt><dd>","</dd><span></span>\n        <dt>Memory</dt><dd>")}${esc(ram)}</dd><span></span>
+        ${it.java_args ? `${tr("<dt>Аргументы JVM</dt><dd>","<dt>JVM Arguments</dt><dd>")}${esc(it.java_args)}</dd><span></span>` : ''}${tr("\n        <dt>Папка игры</dt><dd>Миры, моды, настройки</dd><button class=\"btn sm\" data-act=\"inst-folder\" data-key=\"","\n        <dt>Game folder</dt><dd>Worlds, mods, settings</dd><button class=\"btn sm\" data-act=\"inst-folder\" data-key=\"")}${esc(it.key)}${tr("\">Открыть</button></dl></section>\n      <section class=\"panel\"><h2 class=\"sec\">Действия</h2><div class=\"action-list\">\n        ","\">Open</button></dl></section>\n      <section class=\"panel\"><h2 class=\"sec\">Actions</h2><div class=\"action-list\">\n        ")}${it.kind === 'local' ? `<button class="btn" data-act="inst-export" data-key="${esc(it.key)}">${ic('upload')}${tr(" Экспорт в .zip</button>\n          <button class=\"btn\" data-act=\"inst-dup\" data-key=\""," Export to .zip</button>\n          <button class=\"btn\" data-act=\"inst-dup\" data-key=\"")}${esc(it.key)}">${ic('copy')}${tr(" Сделать копию</button>"," Make a copy</button>")}` : `<button class="btn" data-act="inst-folder" data-key="${esc(it.key)}">${ic('folder')}${tr(" Открыть папку</button>"," Open folder</button>")}`}
+        <button class="btn" data-act="tab" data-tab="log">${ic('terminal')}${tr(" Журнал игры</button></div></section></div>"," Game log</button></div></section></div>")}`;
 }
 
 /* ---- моды ---- */
@@ -575,9 +554,7 @@ async function tabMods(it, el) {
   S.mods = { ...d, key: it.key, local: it.kind === 'local' };
   S.modq = '';
   el.innerHTML = `
-    <div id="br-list"><div class="log-bar"><div class="search" style="flex:1;min-width:200px">${ic('search', 16)}<input type="search" id="mod-q" placeholder="Фильтр по названию" autocomplete="off"></div>
-      ${d.readonly ? '' : `<button class="btn" data-act="mods-check">${ic('refresh')} Проверить обновления</button><span id="upd-all"></span>
-        <button class="btn primary" data-act="mods-add">${ic('plus')} Добавить .jar</button><input type="file" id="file-mod" accept=".jar" multiple hidden>`}</div>
+    <div id="br-list"><div class="log-bar"><div class="search" style="flex:1;min-width:200px">${ic('search', 16)}${tr("<input type=\"search\" id=\"mod-q\" placeholder=\"Фильтр по названию\" autocomplete=\"off\"></div>\n      ","<input type=\"search\" id=\"mod-q\" placeholder=\"Filter by title\" autocomplete=\"off\"></div>\n      ")}${d.readonly ? '' : `<button class="btn" data-act="mods-check">${ic('refresh')}${tr(" Проверить обновления</button><span id=\"upd-all\"></span>\n        <button class=\"btn primary\" data-act=\"mods-add\">"," Check for updates</button><span id=\"upd-all\"></span>\n        <button class=\"btn primary\" data-act=\"mods-add\">")}${ic('plus')}${tr(" Добавить .jar</button><input type=\"file\" id=\"file-mod\" accept=\".jar\" multiple hidden>"," Add .jar</button><input type=\"file\" id=\"file-mod\" accept=\".jar\" multiple hidden>")}`}</div>
     <div class="list" id="modlist"></div></div><div id="br-detail" hidden></div>`;
   drawMods();
 }
@@ -589,20 +566,20 @@ function drawMods() {
   const upd = new Set(M.updates || []);
   const n = M.updates?.length || 0;
   const ua = $('#upd-all');
-  if (ua) ua.innerHTML = n ? `<button class="btn play sm" data-act="mods-update-all">Обновить все (${n})</button>` : '';
+  if (ua) ua.innerHTML = n ? `${tr("<button class=\"btn play sm\" data-act=\"mods-update-all\">Обновить все (","<button class=\"btn play sm\" data-act=\"mods-update-all\">Update all (")}${n})</button>` : '';
   if (!M.mods.length) {
-    box.innerHTML = `<div class="empty">${art('no-mods')}<h3>Модов пока нет</h3><p>${M.readonly ? 'В этой сборке нет модов.' : 'Перетащи сюда .jar-файлы или найди моды на вкладке «Добавить».'}</p></div>`;
+    box.innerHTML = `<div class="empty">${art('no-mods')}${tr("<h3>Модов пока нет</h3><p>","<h3>No mods yet</h3><p>")}${M.readonly ? tr("В этой сборке нет модов.","There are no mods in this build.") : tr("Перетащи сюда .jar-файлы или найди моды на вкладке «Добавить».","Drag and drop .jar files here or find mods in the Add tab.")}</p></div>`;
     return;
   }
-  if (!rows.length) { box.innerHTML = '<div class="empty"><h3>Ничего не нашлось</h3></div>'; return; }
+  if (!rows.length) { box.innerHTML = `<div class="empty"><h3>${tr("Ничего не нашлось","No results")}</h3></div>`; return; }
   box.innerHTML = rows.map(m => {
     const icon = m.icon ? `<img src="api/modicon?key=${enc(M.key)}&file=${enc(m.file)}" alt="" data-seed="${esc(m.name)}">`
       : m.icon_url ? `<img src="${esc(m.icon_url)}" alt="" loading="lazy" data-seed="${esc(m.name)}">` : art(m.name);
-    return `<div class="row mod-row ${m.enabled ? '' : 'off'}" data-act="mod-open" data-file="${esc(m.file)}" tabindex="0" role="link" aria-label="Открыть ${esc(m.name)}"><div class="row-ico">${icon}</div>
-      <div class="row-main"><b>${esc(m.name)}${m.version ? `<span class="ver">${esc(m.version)}</span>` : ''}${upd.has(m.file) ? '<span class="upd">есть обновление</span>' : ''}</b><small>${esc(m.file)}${m.description ? ' — ' + esc(m.description) : ''}</small></div>
-      ${upd.has(m.file) ? `<button class="btn sm play" data-act="mod-update" data-file="${esc(m.file)}">Обновить</button>` : ''}
-      ${M.local ? `<label class="sw" title="${m.enabled ? 'Выключить' : 'Включить'}"><input type="checkbox" data-act="mod-toggle" data-file="${esc(m.file)}" ${m.enabled ? 'checked' : ''}><i></i></label>
-      <button class="btn ghost sq" data-act="mod-delete" data-file="${esc(m.file)}" title="Удалить">${ic('trash')}</button>` : ''}</div>`;
+    return `<div class="row mod-row ${m.enabled ? '' : 'off'}" data-act="mod-open" data-file="${esc(m.file)}${tr("\" tabindex=\"0\" role=\"link\" aria-label=\"Открыть ","\" tabindex=\"0\" role=\"link\" aria-label=\"Open ")}${esc(m.name)}"><div class="row-ico">${icon}</div>
+      <div class="row-main"><b>${esc(m.name)}${m.version ? `<span class="ver">${esc(m.version)}</span>` : ''}${upd.has(m.file) ? tr("<span class=\"upd\">есть обновление</span>","<span class=\"upd\">there is an update</span>") : ''}</b><small>${esc(m.file)}${m.description ? ' — ' + esc(m.description) : ''}</small></div>
+      ${upd.has(m.file) ? `<button class="btn sm play" data-act="mod-update" data-file="${esc(m.file)}${tr("\">Обновить</button>","\">Update</button>")}` : ''}
+      ${M.local ? `<label class="sw" title="${m.enabled ? tr("Выключить","Turn off") : tr("Включить","Turn on")}"><input type="checkbox" data-act="mod-toggle" data-file="${esc(m.file)}" ${m.enabled ? 'checked' : ''}><i></i></label>
+      <button class="btn ghost sq" data-act="mod-delete" data-file="${esc(m.file)}${tr("\" title=\"Удалить\">","\" title=\"Delete\">")}${ic('trash')}</button>` : ''}</div>`;
   }).join('');
 }
 
@@ -610,20 +587,17 @@ function drawMods() {
 async function tabWorlds(it, el) {
   const d = await api('worlds.list', { key: it.key });
   if (!$('#tabbody')) return;
-  el.innerHTML = `<div class="log-bar"><div class="grow">${d.worlds.length ? `${d.worlds.length} ${plural(d.worlds.length, 'мир', 'мира', 'миров')}` : ''}</div><button class="btn" data-act="open-sub" data-key="${esc(it.key)}" data-sub="saves">${ic('folder')} Папка сохранений</button></div>
-    <div class="list">${d.worlds.length ? d.worlds.map(w => `<div class="row"><div class="row-ico">${ic('globe', 22)}</div>
-      <div class="row-main"><b>${esc(w.name)}</b><small>${esc(fmtSize(w.size))}, играли ${esc(fmtAgo(w.modified).toLowerCase())}</small></div>
-      <button class="btn sm" data-act="world-backup" data-key="${esc(it.key)}" data-name="${esc(w.name)}">Резервная копия</button>
-      ${it.kind === 'local' ? `<button class="btn ghost sq" data-act="world-delete" data-key="${esc(it.key)}" data-name="${esc(w.name)}" title="Удалить мир">${ic('trash')}</button>` : ''}</div>`).join('')
-      : `<div class="empty">${art('no-worlds')}<h3>Миров пока нет</h3><p>Они появятся после первого запуска игры.</p></div>`}</div>`;
+  el.innerHTML = `<div class="log-bar"><div class="grow">${d.worlds.length ? `${d.worlds.length} ${plural(d.worlds.length, tr("мир","world"), tr("мира","peace"), tr("миров","worlds"))}` : ''}</div><button class="btn" data-act="open-sub" data-key="${esc(it.key)}" data-sub="saves">${ic('folder')}${tr(" Папка сохранений</button></div>\n    <div class=\"list\">"," Save folder</button></div>\n    <div class=\"list\">")}${d.worlds.length ? d.worlds.map(w => `<div class="row"><div class="row-ico">${ic('globe', 22)}</div>
+      <div class="row-main"><b>${esc(w.name)}</b><small>${esc(fmtSize(w.size))}${tr(", играли ",", played ")}${esc(fmtAgo(w.modified).toLowerCase())}</small></div>
+      <button class="btn sm" data-act="world-backup" data-key="${esc(it.key)}" data-name="${esc(w.name)}${tr("\">Резервная копия</button>\n      ","\">Backup</button>\n      ")}${it.kind === 'local' ? `<button class="btn ghost sq" data-act="world-delete" data-key="${esc(it.key)}" data-name="${esc(w.name)}${tr("\" title=\"Удалить мир\">","\" title=\"Delete world\">")}${ic('trash')}</button>` : ''}</div>`).join('')
+      : `<div class="empty">${art('no-worlds')}${tr("<h3>Миров пока нет</h3><p>Они появятся после первого запуска игры.</p></div>","<h3>There are no worlds yet</h3><p>They will appear after the first launch of the game.</p></div>")}`}</div>`;
 }
 
 /* ---- журнал ---- */
 function stopLog() { if (S.logTimer) { clearInterval(S.logTimer); S.logTimer = null; } }
 const logClass = l => /\b(ERROR|FATAL|Exception|ОШИБКА)\b|^Caused by/.test(l) ? 'l-err' : /\bWARN/.test(l) ? 'l-warn' : (!l.startsWith('[') && !/^\s|^at /.test(l) && l.length) ? 'l-info' : '';
 async function tabLog(it, el) {
-  el.innerHTML = `<div class="log-bar"><div class="grow" id="log-src"></div><label class="chk" style="margin:0"><input type="checkbox" id="log-follow" checked> Следить</label>
-    <button class="btn sm" data-act="log-copy">${ic('copy', 15)} Копировать</button></div><div class="log" id="logbox" tabindex="0" aria-live="off"></div>`;
+  el.innerHTML = `${tr("<div class=\"log-bar\"><div class=\"grow\" id=\"log-src\"></div><label class=\"chk\" style=\"margin:0\"><input type=\"checkbox\" id=\"log-follow\" checked> Следить</label>\n    <button class=\"btn sm\" data-act=\"log-copy\">","<div class=\"log-bar\"><div class=\"grow\" id=\"log-src\"></div><label class=\"chk\" style=\"margin:0\"><input type=\"checkbox\" id=\"log-follow\" checked> Track</label>\n    <button class=\"btn sm\" data-act=\"log-copy\">")}${ic('copy', 15)}${tr(" Копировать</button></div><div class=\"log\" id=\"logbox\" tabindex=\"0\" aria-live=\"off\"></div>"," Copy</button></div><div class=\"log\" id=\"logbox\" tabindex=\"0\" aria-live=\"off\"></div>")}`;
   const box = $('#logbox'), src = $('#log-src');
   const add = lines => {
     for (const l of lines) { const d = document.createElement('div'); d.className = logClass(l); d.textContent = l || ' '; box.append(d); }
@@ -637,32 +611,23 @@ async function tabLog(it, el) {
       const d = await api('log', { key: it.key, since });
       since = d.next;
       add(d.lines);
-      src.textContent = d.phase === 'running' ? 'Игра запущена, журнал обновляется' : d.phase === 'preparing' ? 'Идёт подготовка к запуску' : 'Журнал последнего запуска';
+      src.textContent = d.phase === 'running' ? tr("Игра запущена, журнал обновляется","The game is running, the magazine is being updated") : d.phase === 'preparing' ? tr("Идёт подготовка к запуску","Preparations for launch are underway") : tr("Журнал последнего запуска","Last run log");
     };
     await pull();
     S.logTimer = setInterval(() => pull().catch(() => { }), 800);
   } else {
     const d = await api('latest_log', { key: it.key });
-    src.textContent = d.lines.length ? 'Файл logs/latest.log с прошлого запуска' : '';
-    if (d.lines.length) add(d.lines); else box.innerHTML = '<div class="l-info">Журнал появится после запуска игры.</div>';
+    src.textContent = d.lines.length ? tr("Файл logs/latest.log с прошлого запуска","Logs/latest.log file from last run") : '';
+    if (d.lines.length) add(d.lines); else box.innerHTML = tr("<div class=\"l-info\">Журнал появится после запуска игры.</div>","<div class=\"l-info\">The log will appear after starting the game.</div>");
   }
 }
 
 /* ---- настройки сборки ---- */
 async function tabSettings(it, el) {
   S.ic = { key: it.key, icon: it.icon === 'custom' ? 'custom' : '', icon_seed: it.icon_seed, icon_v: it.icon_v || 0, preview: '', open: false };
-  el.innerHTML = `<div class="form-narrow"><section class="panel">
-    <label class="fld"><span>Название</span><input type="text" id="s-name" value="${esc(it.name)}" maxlength="60"></label>
-    <div class="fld"><span>Значок</span><div class="icon-pick"><div class="inst-icon" id="s-icon"></div>
-      <div class="icon-side"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="icon-toggle">Выбрать значок</button><button class="btn sm" data-act="icon-upload">${ic('upload', 15)} Своя картинка</button></div><input type="file" id="icon-file" accept="image/*" hidden><p class="hint">Своя картинка обрежется до квадрата</p></div></div>
-      <div id="icon-picker" hidden></div></div>
-    <div id="vp"></div>
-    <div class="fld"><span>Память, МБ</span><input type="number" id="s-ram" min="0" step="256" value="${it.ram_mb || ''}" placeholder="Общая: ${S.st.settings.ram_mb}">
-      <div class="ram-presets">${[2048, 4096, 6144, 8192].map(v => `<button class="btn sm" data-act="ram-preset" data-v="${v}">${v / 1024} ГБ</button>`).join('')}<button class="btn sm ghost" data-act="ram-preset" data-v="">Общая</button></div></div>
-    <label class="fld"><span>Аргументы JVM</span><input type="text" id="s-jvm" value="${esc(it.java_args)}" placeholder="например, -XX:+UseG1GC"></label>
-    <label class="fld"><span>Описание</span><textarea id="s-notes" maxlength="500">${esc(it.notes)}</textarea></label>
-    <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="save-settings" data-id="${esc(it.id)}">Сохранить</button></div></section>
-    <section class="danger-zone"><div><h2 class="sec" style="margin:0">Удалить сборку</h2><p>Вместе с мирами, модами и настройками. Это нельзя отменить.</p></div><button class="btn danger" data-act="inst-delete" data-key="${esc(it.key)}">${ic('trash')} Удалить</button></section></div>`;
+  el.innerHTML = `${tr("<div class=\"form-narrow\"><section class=\"panel\">\n    <label class=\"fld\"><span>Название</span><input type=\"text\" id=\"s-name\" value=\"","<div class=\"form-narrow\"><section class=\"panel\">\n    <label class=\"fld\"><span>Name</span><input type=\"text\" id=\"s-name\" value=\"")}${esc(it.name)}${tr("\" maxlength=\"60\"></label>\n    <div class=\"fld\"><span>Значок</span><div class=\"icon-pick\"><div class=\"inst-icon\" id=\"s-icon\"></div>\n      <div class=\"icon-side\"><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn sm\" data-act=\"icon-toggle\">Выбрать значок</button><button class=\"btn sm\" data-act=\"icon-upload\">","\" maxlength=\"60\"></label>\n    <div class=\"fld\"><span>Icon</span><div class=\"icon-pick\"><div class=\"inst-icon\" id=\"s-icon\"></div>\n      <div class=\"icon-side\"><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn sm\" data-act=\"icon-toggle\">Select icon</button><button class=\"btn sm\" data-act=\"icon-upload\">")}${ic('upload', 15)}${tr(" Своя картинка</button></div><input type=\"file\" id=\"icon-file\" accept=\"image/*\" hidden><p class=\"hint\">Своя картинка обрежется до квадрата</p></div></div>\n      <div id=\"icon-picker\" hidden></div></div>\n    <div id=\"vp\"></div>\n    <div class=\"fld\"><span>Память, МБ</span><input type=\"number\" id=\"s-ram\" min=\"0\" step=\"256\" value=\""," Your own picture</button></div><input type=\"file\" id=\"icon-file\" accept=\"image/*\" hidden><p class=\"hint\">Your image will be cropped to a square</p></div></div>\n      <div id=\"icon-picker\" hidden></div></div>\n    <div id=\"vp\"></div>\n    <div class=\"fld\"><span>Memory, MB</span><input type=\"number\" id=\"s-ram\" min=\"0\" step=\"256\" value=\"")}${it.ram_mb || ''}${tr("\" placeholder=\"Общая: ","\" placeholder=\"General: ")}${S.st.settings.ram_mb}">
+      <div class="ram-presets">${[2048, 4096, 6144, 8192].map(v => `<button class="btn sm" data-act="ram-preset" data-v="${v}">${v / 1024}${tr(" ГБ</button>"," GB</button>")}`).join('')}${tr("<button class=\"btn sm ghost\" data-act=\"ram-preset\" data-v=\"\">Общая</button></div></div>\n    <label class=\"fld\"><span>Аргументы JVM</span><input type=\"text\" id=\"s-jvm\" value=\"","<button class=\"btn sm ghost\" data-act=\"ram-preset\" data-v=\"\">General</button></div></div>\n    <label class=\"fld\"><span>JVM Arguments</span><input type=\"text\" id=\"s-jvm\" value=\"")}${esc(it.java_args)}${tr("\" placeholder=\"например, -XX:+UseG1GC\"></label>\n    <label class=\"fld\"><span>Описание</span><textarea id=\"s-notes\" maxlength=\"500\">","\" placeholder=\"for example -XX:+UseG1GC\"></label>\n    <label class=\"fld\"><span>Description</span><textarea id=\"s-notes\" maxlength=\"500\">")}${esc(it.notes)}</textarea></label>
+    <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="save-settings" data-id="${esc(it.id)}${tr("\">Сохранить</button></div></section>\n    <section class=\"danger-zone\"><div><h2 class=\"sec\" style=\"margin:0\">Удалить сборку</h2><p>Вместе с мирами, модами и настройками. Это нельзя отменить.</p></div><button class=\"btn danger\" data-act=\"inst-delete\" data-key=\"","\">Save</button></div></section>\n    <section class=\"danger-zone\"><div><h2 class=\"sec\" style=\"margin:0\">Delete assembly</h2><p>Along with worlds, mods and settings. This cannot be undone.</p></div><button class=\"btn danger\" data-act=\"inst-delete\" data-key=\"")}${esc(it.key)}">${ic('trash')}${tr(" Удалить</button></section></div>"," Delete</button></section></div>")}`;
   S.vp = versionPicker($('#vp'), { mc: it.mc_version, loader: it.loader });
   renderIconPicker();
 }
@@ -670,10 +635,7 @@ async function tabSettings(it, el) {
 /* ====================== выбор версий ====================== */
 function versionPicker(root, init) {
   const st = { mc: init.mc || '', type: init.loader?.type || 'fabric', lv: init.loader?.version || '', snap: false, manual: false };
-  root.innerHTML = `<label class="fld"><span>Версия Minecraft</span><select id="vp-mc"><option>Загружаю…</option></select><input type="text" id="vp-mc-m" placeholder="Например, 1.20.1" hidden><small id="vp-mc-hint"></small></label>
-    <label class="chk"><input type="checkbox" id="vp-snap"> Показывать снапшоты</label>
-    <div class="fld"><span>Загрузчик модов</span><div class="seg" id="vp-ld">${['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'].map(k => `<button type="button" data-ld="${k}" class="${k === st.type ? 'on' : ''}">${LOADER_NAMES[k]}</button>`).join('')}</div></div>
-    <label class="fld" id="vp-lv-wrap"><span>Версия загрузчика</span><select id="vp-lv"></select><input type="text" id="vp-lv-m" placeholder="Введи версию вручную" hidden><small id="vp-hint"></small><button type="button" class="btn sm" id="vp-retry" hidden>Попробовать снова</button></label>`;
+  root.innerHTML = `${tr("<label class=\"fld\"><span>Версия Minecraft</span><select id=\"vp-mc\"><option>Загружаю…</option></select><input type=\"text\" id=\"vp-mc-m\" placeholder=\"Например, 1.20.1\" hidden><small id=\"vp-mc-hint\"></small></label>\n    <label class=\"chk\"><input type=\"checkbox\" id=\"vp-snap\"> Показывать снапшоты</label>\n    <div class=\"fld\"><span>Загрузчик модов</span><div class=\"seg\" id=\"vp-ld\">","<label class=\"fld\"><span>Minecraft version</span><select id=\"vp-mc\"><option>Loading...</option></select><input type=\"text\" id=\"vp-mc-m\" placeholder=\"For example, 1.20.1\" hidden><small id=\"vp-mc-hint\"></small></label>\n    <label class=\"chk\"><input type=\"checkbox\" id=\"vp-snap\"> Show snapshots</label>\n    <div class=\"fld\"><span>Mod Loader</span><div class=\"seg\" id=\"vp-ld\">")}${['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'].map(k => `<button type="button" data-ld="${k}" class="${k === st.type ? 'on' : ''}">${LOADER_NAMES[k]}</button>`).join('')}${tr("</div></div>\n    <label class=\"fld\" id=\"vp-lv-wrap\"><span>Версия загрузчика</span><select id=\"vp-lv\"></select><input type=\"text\" id=\"vp-lv-m\" placeholder=\"Введи версию вручную\" hidden><small id=\"vp-hint\"></small><button type=\"button\" class=\"btn sm\" id=\"vp-retry\" hidden>Попробовать снова</button></label>","</div></div>\n    <label class=\"fld\" id=\"vp-lv-wrap\"><span>Bootloader version</span><select id=\"vp-lv\"></select><input type=\"text\" id=\"vp-lv-m\" placeholder=\"Enter version manually\" hidden><small id=\"vp-hint\"></small><button type=\"button\" class=\"btn sm\" id=\"vp-retry\" hidden>Try again</button></label>")}`;
   const mcSel = $('#vp-mc', root), mcMan = $('#vp-mc-m', root), mcHint = $('#vp-mc-hint', root);
   const lvSel = $('#vp-lv', root), man = $('#vp-lv-m', root), hint = $('#vp-hint', root), retry = $('#vp-retry', root);
   let seq = 0;
@@ -682,18 +644,18 @@ function versionPicker(root, init) {
     man.hidden = true; lvSel.hidden = false; retry.hidden = true; hint.textContent = ''; hint.className = '';
     $('#vp-lv-wrap', root).hidden = st.type === 'vanilla';
     if (st.type === 'vanilla') { st.lv = ''; return; }
-    if (!st.mc) { st.lv = ''; lvSel.innerHTML = '<option value="">Сначала укажи версию Minecraft</option>'; lvSel.disabled = true; return; }
-    lvSel.innerHTML = '<option>Загружаю…</option>'; lvSel.disabled = true;
+    if (!st.mc) { st.lv = ''; lvSel.innerHTML = tr("<option value=\"\">Сначала укажи версию Minecraft</option>","<option value=\"\">First specify your Minecraft version</option>"); lvSel.disabled = true; return; }
+    lvSel.innerHTML = tr("<option>Загружаю…</option>","<option>Loading...</option>"); lvSel.disabled = true;
     try {
       const d = await Promise.race([
         api('meta.loader_versions', { kind: st.type, mc: st.mc }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Сервер версий не ответил. Проверь интернет и попробуй снова.')), 30000))
+        new Promise((_, reject) => setTimeout(() => reject(new Error(tr("Сервер версий не ответил. Проверь интернет и попробуй снова.","The version server did not respond. Check the internet and try again."))), 30000))
       ]);
       if (my !== seq) return;
       const auto = st.type === 'fabric' || st.type === 'quilt';
       const list = d.versions;
-      if (!list.length) throw new Error(`Для Minecraft ${st.mc} нет версий ${LOADER_NAMES[st.type]}. Выбери другую версию игры или загрузчик.`);
-      lvSel.innerHTML = (auto ? '<option value="">Последняя (рекомендуется)</option>' : '') + list.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      if (!list.length) throw new Error(`${tr("Для Minecraft ","For Minecraft ")}${st.mc}${tr(" нет версий "," no versions ")}${LOADER_NAMES[st.type]}${tr(". Выбери другую версию игры или загрузчик.",". Choose a different game version or loader.")}`);
+      lvSel.innerHTML = (auto ? tr("<option value=\"\">Последняя (рекомендуется)</option>","<option value=\"\">Latest (recommended)</option>") : '') + list.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
       lvSel.value = st.lv && list.includes(st.lv) ? st.lv : (auto ? '' : list[0]);
       st.lv = lvSel.value; lvSel.disabled = false; st.manual = false;
     } catch (e) {
@@ -712,7 +674,7 @@ function versionPicker(root, init) {
     } catch (e) {
       // список недоступен (нет сети?) — даём ввести версию руками, чтобы лаунчер не вставал
       mcSel.hidden = true; mcMan.hidden = false; mcMan.value = st.mc;
-      mcHint.textContent = `Не удалось загрузить список версий: ${e.message.replace(/[.\s]+$/, '')}. Введи версию вручную.`; mcHint.className = 'err-text';
+      mcHint.textContent = `${tr("Не удалось загрузить список версий: ","Failed to load version list: ")}${e.message.replace(/[.\s]+$/, '')}${tr(". Введи версию вручную.",". Enter the version manually.")}`; mcHint.className = 'err-text';
     }
     loadLV();
   }
@@ -741,8 +703,8 @@ function versionPicker(root, init) {
 /* ====================== создание и импорт ====================== */
 function openCreate(tab = 'new') {
   modal({
-    title: 'Новая сборка', wide: true,
-    body: `<div class="seg" style="margin-bottom:18px" id="cr-tabs"><button data-ct="new" class="${tab === 'new' ? 'on' : ''}">Создать</button><button data-ct="import" class="${tab === 'import' ? 'on' : ''}">Импорт из файла</button></div><div id="cr-body"></div>`,
+    title: tr("Новая сборка","New build"), wide: true,
+    body: `<div class="seg" style="margin-bottom:18px" id="cr-tabs"><button data-ct="new" class="${tab === 'new' ? 'on' : ''}${tr("\">Создать</button><button data-ct=\"import\" class=\"","\">Create</button><button data-ct=\"import\" class=\"")}${tab === 'import' ? 'on' : ''}${tr("\">Импорт из файла</button></div><div id=\"cr-body\"></div>","\">Import from file</button></div><div id=\"cr-body\"></div>")}`,
     onMount: m => {
       $('#cr-tabs', m).onclick = e => { const b = e.target.closest('[data-ct]'); if (b) { $$('#cr-tabs button', m).forEach(x => x.classList.toggle('on', x === b)); drawCreate(b.dataset.ct); } };
       drawCreate(tab);
@@ -752,33 +714,28 @@ function openCreate(tab = 'new') {
 function drawCreate(tab) {
   const body = $('#cr-body');
   if (tab === 'import') {
-    body.innerHTML = `<div class="dropzone" id="imp-zone"><p style="margin-bottom:12px">Выбери или перетащи файл сборки</p><button class="btn primary" data-act="imp-pick">${ic('download')} Выбрать файл</button>
-      <input type="file" id="imp-file" accept=".mrpack,.zip" hidden><p class="hint" style="margin-top:14px">.mrpack с Modrinth, экспорт ATL Launcher или .zip из Prism / MultiMC</p></div>`;
+    body.innerHTML = `${tr("<div class=\"dropzone\" id=\"imp-zone\"><p style=\"margin-bottom:12px\">Выбери или перетащи файл сборки</p><button class=\"btn primary\" data-act=\"imp-pick\">","<div class=\"dropzone\" id=\"imp-zone\"><p style=\"margin-bottom:12px\">Select or drag an assembly file</p><button class=\"btn primary\" data-act=\"imp-pick\">")}${ic('download')}${tr(" Выбрать файл</button>\n      <input type=\"file\" id=\"imp-file\" accept=\".mrpack,.zip\" hidden><p class=\"hint\" style=\"margin-top:14px\">.mrpack с Modrinth, экспорт ATL Launcher или .zip из Prism / MultiMC</p></div>"," Select file</button>\n      <input type=\"file\" id=\"imp-file\" accept=\".mrpack,.zip\" hidden><p class=\"hint\" style=\"margin-top:14px\">.mrpack from Modrinth, ATL Launcher export or .zip from Prism/MultiMC</p></div>")}`;
     return;
   }
-  body.innerHTML = `<label class="fld"><span>Название</span><input type="text" id="cr-name" placeholder="Например, Выживание" maxlength="60"></label>
-    <div id="vp"></div>
-    <details class="adv"><summary>Дополнительно</summary><div class="two"><label class="fld"><span>Память, МБ</span><input type="number" id="cr-ram" min="0" step="256" placeholder="Общая"></label>
-    <label class="fld"><span>Аргументы JVM</span><input type="text" id="cr-jvm"></label></div></details>
-    <div class="modal-foot" style="padding:6px 0 10px"><button class="btn" data-act="modal-close">Отмена</button><button class="btn primary" data-act="create-go">Создать</button></div>`;
+  body.innerHTML = `${tr("<label class=\"fld\"><span>Название</span><input type=\"text\" id=\"cr-name\" placeholder=\"Например, Выживание\" maxlength=\"60\"></label>\n    <div id=\"vp\"></div>\n    <details class=\"adv\"><summary>Дополнительно</summary><div class=\"two\"><label class=\"fld\"><span>Память, МБ</span><input type=\"number\" id=\"cr-ram\" min=\"0\" step=\"256\" placeholder=\"Общая\"></label>\n    <label class=\"fld\"><span>Аргументы JVM</span><input type=\"text\" id=\"cr-jvm\"></label></div></details>\n    <div class=\"modal-foot\" style=\"padding:6px 0 10px\"><button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" data-act=\"create-go\">Создать</button></div>","<label class=\"fld\"><span>Name</span><input type=\"text\" id=\"cr-name\" placeholder=\"For example, Survival\" maxlength=\"60\"></label>\n    <div id=\"vp\"></div>\n    <details class=\"adv\"><summary>Additionally</summary><div class=\"two\"><label class=\"fld\"><span>Memory, MB</span><input type=\"number\" id=\"cr-ram\" min=\"0\" step=\"256\" placeholder=\"General\"></label>\n    <label class=\"fld\"><span>JVM Arguments</span><input type=\"text\" id=\"cr-jvm\"></label></div></details>\n    <div class=\"modal-foot\" style=\"padding:6px 0 10px\"><button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" data-act=\"create-go\">Create</button></div>")}`;
   S.vp = versionPicker($('#vp'), { mc: '', loader: { type: 'fabric', version: '' } });
   $('#cr-name').focus();
 }
 async function importFile(file) {
   if (!file) return;
   closeModal();
-  toast(`Импортирую «${file.name}»…`);
+  toast(`${tr("Импортирую «","Importing \"")}${file.name}»…`);
   try {
     const d = await upload('import', {}, file);
     await refresh();
-    toast(`Сборка «${d.instance.name}» добавлена`, 'ok');
+    toast(`${tr("Сборка «","Assembly \"")}${d.instance.name}${tr("» добавлена","» added")}`, 'ok');
     goInst(d.instance.key);
   } catch (e) { toast(e.message, 'error'); }
 }
 
 /* ====================== обзор Modrinth ====================== */
 function discoverHTML() {
-  return `<div class="page"><div class="page-head"><div><h1>Обзор</h1><p class="sub">Моды, шейдеры, ресурспаки и готовые сборки с Modrinth и CurseForge</p></div></div><div id="browse"></div></div>`;
+  return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Обзор</h1><p class=\"sub\">Моды, шейдеры, ресурспаки и готовые сборки с Modrinth и CurseForge</p></div></div><div id=\"browse\"></div></div>","<div class=\"page\"><div class=\"page-head\"><div><h1>Review</h1><p class=\"sub\">Mods, shaders, resource packs and ready-made assemblies from Modrinth and CurseForge</p></div></div><div id=\"browse\"></div></div>")}`;
 }
 /* Теги Modrinth: подпись по-русски, значение для поиска по-английски */
 const BR_TAGS = {
@@ -819,7 +776,7 @@ function cfTagList(type, categories) {
 const LIMITS = [5, 10, 15, 20, 50, 100];
 function drawLimit(open) {
   const B = S.br, box = $('#br-lim'); if (!B || !box) return;
-  box.innerHTML = `<button type="button" class="vsel-btn" data-act="lim-toggle" aria-haspopup="listbox" aria-expanded="${!!open}">Вид: <b>${B.limit}</b><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>`
+  box.innerHTML = `<button type="button" class="vsel-btn" data-act="lim-toggle" aria-haspopup="listbox" aria-expanded="${!!open}${tr("\">Вид: <b>","\">View: <b>")}${B.limit}</b><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>`
     + (open ? `<div class="vsel-menu" role="listbox">${LIMITS.map(n => `<button type="button" role="option" class="${n === B.limit ? 'on' : ''}" data-act="lim-set" data-n="${n}">${n}</button>`).join('')}</div>` : '');
 }
 function drawTags() {
@@ -829,14 +786,14 @@ function drawTags() {
   if (btn) {
     btn.hidden = B.src === 'modrinth' && !list.length;
     btn.setAttribute('aria-expanded', !!B.tagsOpen);
-    btn.innerHTML = `Теги${B.tags.size ? ` <b class="cnt">${B.tags.size}</b>` : ''}<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${B.tagsOpen ? 'm18 15-6-6-6 6' : 'm6 9 6 6 6-6'}"/></svg>`;
+    btn.innerHTML = `${tr("Теги","Tags")}${B.tags.size ? ` <b class="cnt">${B.tags.size}</b>` : ''}<svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${B.tagsOpen ? 'm18 15-6-6-6 6' : 'm6 9 6 6 6-6'}"/></svg>`;
   }
-  const clear = B.tags.size ? `<button type="button" class="tag clear" data-act="br-tags-clear">${ic('x', 13)} Сбросить (${B.tags.size})</button>` : '';
+  const clear = B.tags.size ? `<button type="button" class="tag clear" data-act="br-tags-clear">${ic('x', 13)}${tr(" Сбросить ("," Reset (")}${B.tags.size})</button>` : '';
   box.classList.toggle('panel-open', !!(list.length && B.tagsOpen));
   if (!list.length || (!B.tagsOpen && !B.tags.size)) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  if (B.tagsOpen) box.innerHTML = list.map(([k, t]) => `<button type="button" class="tag ${B.tags.has(k) ? 'on' : ''}" data-act="br-tag" data-t="${esc(k)}" aria-pressed="${B.tags.has(k)}">${esc(t)}</button>`).join('') + clear;
-  else box.innerHTML = list.filter(([k]) => B.tags.has(k)).map(([k, t]) => `<button type="button" class="tag on" data-act="br-tag" data-t="${esc(k)}" title="Убрать тег">${esc(t)} ${ic('x', 11)}</button>`).join('') + clear;
+  if (B.tagsOpen) box.innerHTML = list.map(([k, t]) => `<button type="button" class="tag ${B.tags.has(k) ? 'on' : ''}" data-act="br-tag" data-t="${esc(k)}" aria-pressed="${B.tags.has(k)}">${esc(loc(t))}</button>`).join('') + clear;
+  else box.innerHTML = list.filter(([k]) => B.tags.has(k)).map(([k, t]) => `<button type="button" class="tag on" data-act="br-tag" data-t="${esc(k)}${tr("\" title=\"Убрать тег\">","\" title=\"Remove tag\">")}${esc(loc(t))} ${ic('x', 11)}</button>`).join('') + clear;
 }
 /* md-begin */
 /* Описание мода приходит в Markdown. Весь текст сначала экранируется, потом разрешаются только свои теги,
@@ -932,8 +889,8 @@ function htmlSafe(src) {
 
 /* ---- страница мода (Modrinth) ---- */
 let _tagRu;
-const tagName = c => (_tagRu ||= Object.fromEntries(Object.values(BR_TAGS).flat()))[c] || c;
-const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('ru-RU', { year: 'numeric', month: 'short', day: 'numeric' }); };
+const tagName = c => loc((_tagRu ||= Object.fromEntries(Object.values(BR_TAGS).flat()))[c] || c);
+const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(S.theme?.lang === 'en' ? 'en-US' : 'ru-RU', { year: 'numeric', month: 'short', day: 'numeric' }); };
 const SIDE = { required: 'нужен', optional: 'по желанию', unsupported: 'не нужен', unknown: '—' };
 function openInstalledMod(m) {
   const M = S.mods, it = M && getItem(M.key);
@@ -956,7 +913,7 @@ async function openProject(h) {
   drawDetail();
   $('#br-detail')?.scrollIntoView?.({ block: 'start' });
   if (B.localOnly) {
-    D.p = { description: h.description, body: B.localDescription || 'В файле мода нет описания.',
+    D.p = { description: h.description, body: B.localDescription || tr("В файле мода нет описания.","There is no description in the mod file."),
       gallery: [], categories: [], loaders: [], game_versions: [], links: {}, project_type: 'mod' };
   } else {
     try { const p = await api(B.src + '.project', { id: h.project_id }); if (S.br !== B || B.detail !== D) return; D.p = p; }
@@ -977,51 +934,47 @@ function drawDetail() {
   list.hidden = true; box.hidden = false;
   const h = D.h, p = D.p, id = h.project_id;
   const done = B.installed.has(id), busy = B.busy.has(id);
-  const label = B.type === 'modpack' ? 'Создать сборку' : B.ctx ? 'Установить' : 'Установить…';
+  const label = B.type === 'modpack' ? tr("Создать сборку","Create assembly") : B.ctx ? tr("Установить","Install") : tr("Установить…","Install…");
   const siteUrl = B.localOnly ? '' : B.src === 'curseforge' ? (h.site_url || (p && p.site_url) || '') : 'https://modrinth.com/project/' + id;
-  const btn = h.blocked ? `<button class="btn" data-act="open-url" data-url="${esc(h.site_url)}" title="Автор запретил установку из сторонних лаунчеров">${ic('link', 16)} Скачать на сайте</button>` : busy ? '<button class="btn primary" disabled><span class="spin"></span> Ставлю…</button>'
-    : done ? `<button class="btn" disabled>${ic('check', 16)} Установлено</button>`
+  const btn = h.blocked ? `<button class="btn" data-act="open-url" data-url="${esc(h.site_url)}${tr("\" title=\"Автор запретил установку из сторонних лаунчеров\">","\" title=\"The author has prohibited installation from third-party launchers\">")}${ic('link', 16)}${tr(" Скачать на сайте</button>"," Download on the website</button>")}` : busy ? tr("<button class=\"btn primary\" disabled><span class=\"spin\"></span> Ставлю…</button>","<button class=\"btn primary\" disabled><span class=\"spin\"></span> I bet...</button>")
+    : done ? `<button class="btn" disabled>${ic('check', 16)}${tr(" Установлено</button>"," Installed</button>")}`
       : `<button class="btn primary" data-act="br-install" data-pid="${esc(id)}">${ic('download', 16)} ${label}</button>`;
   const chips = ((p && p.categories) || h.categories || []).map(c => `<span class="chip">${esc(tagName(c))}</span>`).join('');
-  const tabs = [['desc', 'Описание']].concat(p && p.gallery.length ? [['gallery', `Галерея (${p.gallery.length})`]] : [], B.localOnly ? [] : [['versions', 'Версии']]);
+  const tabs = [['desc', tr("Описание","Description")]].concat(p && p.gallery.length ? [['gallery', `${tr("Галерея (","Gallery (")}${p.gallery.length})`]] : [], B.localOnly ? [] : [['versions', tr("Версии","Versions")]]);
   const spin = '<div class="empty"><span class="spin"></span></div>';
   let body = '';
   if (D.tab === 'desc') {
-    if (D.err) body = `<div class="empty"><h3>Не получилось открыть страницу</h3><p>${esc(D.err)}</p></div>`;
+    if (D.err) body = `${tr("<div class=\"empty\"><h3>Не получилось открыть страницу</h3><p>","<div class=\"empty\"><h3>Could not open the page</h3><p>")}${esc(D.err)}</p></div>`;
     else if (!p) body = spin;
     else {
       const link = (u, t) => u ? `<button class="btn sm" data-act="open-link" data-url="${esc(u)}">${ic('link', 13)} ${t}</button>` : '';
-      const links = [link(p.links.source, 'Исходный код'), link(p.links.issues, 'Ошибки'), link(p.links.wiki, 'Вики'), link(p.links.discord, 'Discord')].join('');
+      const links = [link(p.links.source, tr("Исходный код","Source code")), link(p.links.issues, tr("Ошибки","Errors")), link(p.links.wiki, tr("Вики","Vicki")), link(p.links.discord, 'Discord')].join('');
       const gv = p.game_versions.slice(-8).reverse();
-      body = `<div class="proj-cols"><div class="md panel">${B.localOnly ? '<p class="hint">Источник файла неизвестен, поэтому галерея и версии из каталога недоступны.</p>' : ''}${(p.body_html ? htmlSafe(p.body_html) : mdHtml(p.body)) || '<p class="hint">У проекта нет описания.</p>'}</div>
-        <aside class="proj-side">
-          <div class="panel"><h4>Совместимость</h4>${p.loaders.length ? `<div class="chips">${p.loaders.map(l => `<span class="chip">${esc(LOADER_NAMES[l] || l)}</span>`).join('')}</div>` : ''}${gv.length ? `<div class="chips" style="margin-top:8px">${gv.map(v => `<span class="chip">${esc(v)}</span>`).join('')}</div>` : ''}
-            ${p.project_type === 'mod' && p.client_side ? `<p class="hint" style="margin-top:10px">Клиент: ${SIDE[p.client_side] || '—'}<br>Сервер: ${SIDE[p.server_side] || '—'}</p>` : ''}</div>
-          ${links ? `<div class="panel"><h4>Ссылки</h4><div class="chips">${links}</div></div>` : ''}
-          <div class="panel"><h4>Сведения</h4><p class="hint">${p.license ? 'Лицензия: ' + esc(p.license) + '<br>' : ''}${p.published ? 'Создан: ' + esc(fmtDate(p.published)) + '<br>' : ''}${p.updated ? 'Обновлён: ' + esc(fmtDate(p.updated)) : ''}</p></div>
+      body = `<div class="proj-cols"><div class="md panel">${B.localOnly ? tr("<p class=\"hint\">Источник файла неизвестен, поэтому галерея и версии из каталога недоступны.</p>","<p class=\"hint\">The source of the file is unknown, so the gallery and catalog versions are not available.</p>") : ''}${(p.body_html ? htmlSafe(p.body_html) : mdHtml(p.body)) || tr("<p class=\"hint\">У проекта нет описания.</p>","<p class=\"hint\">The project has no description.</p>")}${tr("</div>\n        <aside class=\"proj-side\">\n          <div class=\"panel\"><h4>Совместимость</h4>","</div>\n        <aside class=\"proj-side\">\n          <div class=\"panel\"><h4>Compatibility</h4>")}${p.loaders.length ? `<div class="chips">${p.loaders.map(l => `<span class="chip">${esc(LOADER_NAMES[l] || l)}</span>`).join('')}</div>` : ''}${gv.length ? `<div class="chips" style="margin-top:8px">${gv.map(v => `<span class="chip">${esc(v)}</span>`).join('')}</div>` : ''}
+            ${p.project_type === 'mod' && p.client_side ? `${tr("<p class=\"hint\" style=\"margin-top:10px\">Клиент: ","<p class=\"hint\" style=\"margin-top:10px\">Client: ")}${SIDE[p.client_side] || '—'}${tr("<br>Сервер: ","<br>Server: ")}${SIDE[p.server_side] || '—'}</p>` : ''}</div>
+          ${links ? `${tr("<div class=\"panel\"><h4>Ссылки</h4><div class=\"chips\">","<div class=\"panel\"><h4>Links</h4><div class=\"chips\">")}${links}</div></div>` : ''}${tr("\n          <div class=\"panel\"><h4>Сведения</h4><p class=\"hint\">","\n          <div class=\"panel\"><h4>Intelligence</h4><p class=\"hint\">")}${p.license ? 'Лицензия: ' + esc(p.license) + '<br>' : ''}${p.published ? 'Создан: ' + esc(fmtDate(p.published)) + '<br>' : ''}${p.updated ? 'Обновлён: ' + esc(fmtDate(p.updated)) : ''}</p></div>
         </aside></div>`;
     }
   } else if (D.tab === 'gallery') {
-    body = `<div class="gallery">${p.gallery.map(g => `<figure><button type="button" class="shot" data-act="br-img" data-url="${esc(g.url)}" aria-label="Открыть: ${esc(g.title || 'картинка')}"><img src="${esc(g.url)}" alt="" loading="lazy"></button>${g.title ? `<figcaption>${esc(g.title)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+    body = `<div class="gallery">${p.gallery.map(g => `<figure><button type="button" class="shot" data-act="br-img" data-url="${esc(g.url)}${tr("\" aria-label=\"Открыть: ","\" aria-label=\"Open: ")}${esc(g.title || tr("картинка","picture"))}"><img src="${esc(g.url)}" alt="" loading="lazy"></button>${g.title ? `<figcaption>${esc(g.title)}</figcaption>` : ''}</figure>`).join('')}</div>`;
   } else {
-    if (D.verr) body = `<div class="empty"><h3>Не получилось загрузить версии</h3><p>${esc(D.verr)}</p></div>`;
+    if (D.verr) body = `${tr("<div class=\"empty\"><h3>Не получилось загрузить версии</h3><p>","<div class=\"empty\"><h3>Failed to download versions</h3><p>")}${esc(D.verr)}</p></div>`;
     else if (!D.v) body = spin;
     else {
-      const note = B.ctx ? `Показаны версии для ${esc(B.mc)}${B.loader ? ' и ' + esc(LOADER_NAMES[B.loader] || B.loader) : ''}. Установка берёт последнюю подходящую.` : 'Установка берёт последнюю подходящую версию.';
-      const TYPE = { release: ['Релиз', 'ok'], beta: ['Бета', 'warn'], alpha: ['Альфа', 'bad'] };
+      const note = B.ctx ? `${tr("Показаны версии для ","Versions shown for ")}${esc(B.mc)}${B.loader ? ' и ' + esc(LOADER_NAMES[B.loader] || B.loader) : ''}${tr(". Установка берёт последнюю подходящую.",". The installation takes the last suitable one.")}` : tr("Установка берёт последнюю подходящую версию.","The installation takes the latest suitable version.");
+      const TYPE = { release: [tr("Релиз","Release"), 'ok'], beta: [tr("Бета","Beta"), 'warn'], alpha: [tr("Альфа","Alpha"), 'bad'] };
       body = `<p class="hint" style="margin-bottom:10px">${note}</p>` + (D.v.length ? `<div class="vers">${D.v.map(v => {
         const t = TYPE[v.version_type] || TYPE.release, gv = v.game_versions.slice(-4);
         return `<details class="ver"><summary><span class="vt ${t[1]}">${t[0]}</span><b>${esc(v.version_number || v.name)}</b><span class="vm">${gv.map(x => `<span class="chip">${esc(x)}</span>`).join('')}${v.game_versions.length > 4 ? `<span class="chip">+${v.game_versions.length - 4}</span>` : ''}${v.loaders.map(l => `<span class="chip">${esc(LOADER_NAMES[l] || l)}</span>`).join('')}</span><span class="vd">${esc(fmtDate(v.date_published))} · ${ic('download', 12)} ${esc(fmtNum(v.downloads))}</span></summary>
-          <div class="md vlog">${v.changelog ? mdHtml(v.changelog) : '<p class="hint">Описания изменений нет.</p>'}</div></details>`;
-      }).join('')}</div>` : '<div class="empty"><h3>Подходящих версий нет</h3><p>Для выбранной версии игры и загрузчика этого проекта нет.</p></div>');
+          <div class="md vlog">${v.changelog ? mdHtml(v.changelog) : tr("<p class=\"hint\">Описания изменений нет.</p>","<p class=\"hint\">There are no descriptions of changes.</p>")}</div></details>`;
+      }).join('')}</div>` : tr("<div class=\"empty\"><h3>Подходящих версий нет</h3><p>Для выбранной версии игры и загрузчика этого проекта нет.</p></div>","<div class=\"empty\"><h3>There are no suitable versions</h3><p>This project does not exist for the selected version of the game and the loader.</p></div>"));
     }
   }
-  box.innerHTML = `<button class="btn ghost sm" data-act="br-back">${ic('back', 14)} Назад к списку</button>
-    <div class="proj-head"><div class="proj-icon">${h.icon_url ? `<img src="${esc(h.icon_url)}" alt="">` : art(id)}</div>
+  box.innerHTML = `<button class="btn ghost sm" data-act="br-back">${ic('back', 14)}${tr(" Назад к списку</button>\n    <div class=\"proj-head\"><div class=\"proj-icon\">"," Back to list</button>\n    <div class=\"proj-head\"><div class=\"proj-icon\">")}${h.icon_url ? `<img src="${esc(h.icon_url)}" alt="">` : art(id)}</div>
       <div class="proj-info"><h2>${esc(h.title)}<span class="by">${esc(h.author)}</span></h2><p>${esc((p && p.description) || h.description)}</p>
-        <div class="proj-stats">${B.localOnly ? '' : `<span>${ic('download', 14)} ${esc(fmtNum((p && p.downloads) || h.downloads))} скачиваний</span>${p ? `<span>${ic('heart', 14)} ${esc(fmtNum(p.followers))} подписчиков</span>` : ''}`}</div>
+        <div class="proj-stats">${B.localOnly ? '' : `<span>${ic('download', 14)} ${esc(fmtNum((p && p.downloads) || h.downloads))}${tr(" скачиваний</span>"," downloads</span>")}${p ? `<span>${ic('heart', 14)} ${esc(fmtNum(p.followers))}${tr(" подписчиков</span>"," subscribers</span>")}` : ''}`}</div>
         <div class="chips">${chips}</div></div>
-      <div class="proj-act">${btn}${siteUrl ? `<button class="btn ghost sm" data-act="open-url" data-url="${esc(siteUrl)}">${ic('link', 13)} На сайте</button>` : ''}</div></div>
+      <div class="proj-act">${btn}${siteUrl ? `<button class="btn ghost sm" data-act="open-url" data-url="${esc(siteUrl)}">${ic('link', 13)}${tr(" На сайте</button>"," On the website</button>")}` : ''}</div></div>
     <div class="seg proj-tabs">${tabs.map(([k, t]) => `<button data-act="br-tab" data-t="${k}" class="${D.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="proj-body">${body}</div>`;
 }
@@ -1031,17 +984,14 @@ function browseInto(el, it) {
     ctx: it ? it.key : null, it, src: 'modrinth', type: 'mod', q: '', sort: 'relevance', mc: it ? it.mc_version : '', loader: it ? (it.loader?.type || '') : '',
     hits: [], total: 0, loading: false, err: '', installed: new Set(), busy: new Set(), seq: 0, page: 0, tags: new Set(), limit: LIMITS.includes(+(S.theme || {}).br_limit) ? +S.theme.br_limit : 20,
   };
-  const types = [['mod', 'Моды'], ['resourcepack', 'Ресурспаки'], ['shader', 'Шейдеры']].concat(it ? [] : [['modpack', 'Сборки']]);
+  const types = [['mod', tr("Моды","Mods")], ['resourcepack', tr("Ресурспаки","Resourcepacks")], ['shader', tr("Шейдеры","Shaders")]].concat(it ? [] : [['modpack', tr("Сборки","Assemblies")]]);
   const vanilla = it && (it.loader?.type || 'vanilla') === 'vanilla';
   el.innerHTML = `<div id="br-list"><div class="filters" style="margin-bottom:10px"><div class="seg" id="br-src"><button data-act="br-src" data-s="modrinth" class="on">Modrinth</button><button data-act="br-src" data-s="curseforge">CurseForge</button></div></div>
-    <div class="search big">${ic('search', 18)}<input type="search" id="br-q" placeholder="Искать на Modrinth" autocomplete="off"></div>
-    <div class="filters"><div class="seg" id="br-types">${types.map(([k, t]) => `<button data-act="br-type" data-t="${k}" class="${k === 'mod' ? 'on' : ''}">${t}</button>`).join('')}</div><span style="flex:1"></span>
-      ${it ? `<span class="chip">для ${esc(it.mc_version)}</span>${loaderChip(it)}`
-      : `<select id="br-mc" aria-label="Версия Minecraft"><option value="">Любая версия</option></select><select id="br-ld" aria-label="Загрузчик"><option value="">Любой загрузчик</option>${['fabric', 'quilt', 'forge', 'neoforge'].map(k => `<option value="${k}">${LOADER_NAMES[k]}</option>`).join('')}</select>`}
-      <button type="button" class="vsel-btn" id="br-tagbtn" data-act="br-tags-toggle" hidden></button><div class="vsel" id="br-lim"></div>
-      <select id="br-sort" aria-label="Сортировка">${[['relevance', 'По релевантности'], ['downloads', 'По загрузкам'], ['newest', 'Новые'], ['updated', 'Обновлённые']].map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div>
+    <div class="search big">${ic('search', 18)}${tr("<input type=\"search\" id=\"br-q\" placeholder=\"Искать на Modrinth\" autocomplete=\"off\"></div>\n    <div class=\"filters\"><div class=\"seg\" id=\"br-types\">","<input type=\"search\" id=\"br-q\" placeholder=\"Search on Modrinth\" autocomplete=\"off\"></div>\n    <div class=\"filters\"><div class=\"seg\" id=\"br-types\">")}${types.map(([k, t]) => `<button data-act="br-type" data-t="${k}" class="${k === 'mod' ? 'on' : ''}">${t}</button>`).join('')}</div><span style="flex:1"></span>
+      ${it ? `${tr("<span class=\"chip\">для ","<span class=\"chip\">For ")}${esc(it.mc_version)}</span>${loaderChip(it)}`
+      : `${tr("<select id=\"br-mc\" aria-label=\"Версия Minecraft\"><option value=\"\">Любая версия</option></select><select id=\"br-ld\" aria-label=\"Загрузчик\"><option value=\"\">Любой загрузчик</option>","<select id=\"br-mc\" aria-label=\"Minecraft version\"><option value=\"\">Any version</option></select><select id=\"br-ld\" aria-label=\"Loader\"><option value=\"\">Any bootloader</option>")}${['fabric', 'quilt', 'forge', 'neoforge'].map(k => `<option value="${k}">${LOADER_NAMES[k]}</option>`).join('')}</select>`}${tr("\n      <button type=\"button\" class=\"vsel-btn\" id=\"br-tagbtn\" data-act=\"br-tags-toggle\" hidden></button><div class=\"vsel\" id=\"br-lim\"></div>\n      <select id=\"br-sort\" aria-label=\"Сортировка\">","\n      <button type=\"button\" class=\"vsel-btn\" id=\"br-tagbtn\" data-act=\"br-tags-toggle\" hidden></button><div class=\"vsel\" id=\"br-lim\"></div>\n      <select id=\"br-sort\" aria-label=\"Sorting\">")}${[['relevance', tr("По релевантности","By relevance")], ['downloads', tr("По загрузкам","By downloads")], ['newest', tr("Новые","New")], ['updated', tr("Обновлённые","Updated")]].map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div>
     <div class="tags" id="br-tags"></div>
-    ${vanilla ? '<div class="note warn">У сборки не выбран загрузчик, поэтому моды установить нельзя. Выбери Fabric, Quilt, Forge или NeoForge на вкладке «Настройки». Ресурспаки и шейдеры ставятся и так.</div>' : ''}
+    ${vanilla ? tr("<div class=\"note warn\">У сборки не выбран загрузчик, поэтому моды установить нельзя. Выбери Fabric, Quilt, Forge или NeoForge на вкладке «Настройки». Ресурспаки и шейдеры ставятся и так.</div>","<div class=\"note warn\">The assembly does not have a bootloader selected, so mods cannot be installed. Select Fabric, Quilt, Forge or NeoForge from the Settings tab. Resource packs and shaders are installed the same way.</div>") : ''}
     <div class="pager" id="br-pg-top"></div><div class="results" id="br-results"></div><div class="pager" id="br-pg-bot"></div></div><div id="br-detail" hidden></div>`;
   if (it) api('content.installed', { key: it.key }).then(d => { B.installed = new Set(d.project_ids); drawHits(); }).catch(() => { });
   else api('meta.mc_versions', { snapshots: false }).then(d => { $('#br-mc').insertAdjacentHTML('beforeend', d.versions.slice(0, 60).map(v => `<option>${esc(v)}</option>`).join('')); }).catch(() => { });
@@ -1075,9 +1025,9 @@ function pageList(cur, n) {
 function drawPager() {
   const B = S.br; if (!B) return;
   const n = Math.ceil(B.total / brLimit(B)), cur = B.page;
-  const html = n < 2 ? '' : `<button type="button" class="pg arrow" data-act="br-page" data-n="${cur - 1}" ${cur === 0 ? 'disabled' : ''} aria-label="Предыдущая страница">${ic('back', 14)}</button>`
+  const html = n < 2 ? '' : `<button type="button" class="pg arrow" data-act="br-page" data-n="${cur - 1}" ${cur === 0 ? 'disabled' : ''}${tr(" aria-label=\"Предыдущая страница\">"," aria-label=\"Previous page\">")}${ic('back', 14)}</button>`
     + pageList(cur, n).map(i => i === null ? '<span class="pg gap">…</span>' : `<button type="button" class="pg ${i === cur ? 'on' : ''}" data-act="br-page" data-n="${i}" ${i === cur ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')
-    + `<button type="button" class="pg arrow next" data-act="br-page" data-n="${cur + 1}" ${cur >= n - 1 ? 'disabled' : ''} aria-label="Следующая страница">${ic('back', 14)}</button>`;
+    + `<button type="button" class="pg arrow next" data-act="br-page" data-n="${cur + 1}" ${cur >= n - 1 ? 'disabled' : ''}${tr(" aria-label=\"Следующая страница\">"," aria-label=\"Next page\">")}${ic('back', 14)}</button>`;
   for (const id of ['#br-pg-top', '#br-pg-bot']) { const b = $(id); if (b) b.innerHTML = html; }
 }
 function drawHits() {
@@ -1085,19 +1035,18 @@ function drawHits() {
   if (!B || !box) return;
   if (B.err) {
     const key = /ключ API CurseForge/.test(B.err);
-    box.innerHTML = `<div class="empty"><h3>${key ? 'CurseForge пока недоступен' : 'Не получилось загрузить каталог'}</h3><p>${esc(B.err)}</p><div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${key ? `<button class="btn primary" data-act="nav" data-to="settings">${ic('sliders')} Открыть настройки</button><button class="btn" data-act="open-url" data-url="https://console.curseforge.com/">${ic('link', 14)} Получить ключ</button>` : ''}<button class="btn" data-act="br-retry">${ic('refresh')} Повторить</button></div></div>`; drawPager(); return; }
-  if (!B.hits.length) { box.innerHTML = B.loading ? '<div class="empty"><span class="spin"></span><p style="margin-top:10px">Ищу…</p></div>' : '<div class="empty"><h3>Ничего не найдено</h3><p>Попробуй другой запрос или сбрось фильтры.</p></div>'; drawPager(); return; }
+    box.innerHTML = `<div class="empty"><h3>${key ? tr("CurseForge пока недоступен","CurseForge is not yet available") : tr("Не получилось загрузить каталог","Failed to load catalog")}</h3><p>${esc(B.err)}</p><div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${key ? `<button class="btn primary" data-act="nav" data-to="settings">${ic('sliders')}${tr(" Открыть настройки</button><button class=\"btn\" data-act=\"open-url\" data-url=\"https://console.curseforge.com/\">"," Open settings</button><button class=\"btn\" data-act=\"open-url\" data-url=\"https://console.curseforge.com/\">")}${ic('link', 14)}${tr(" Получить ключ</button>"," Get the key</button>")}` : ''}<button class="btn" data-act="br-retry">${ic('refresh')}${tr(" Повторить</button></div></div>"," Repeat</button></div></div>")}`; drawPager(); return; }
+  if (!B.hits.length) { box.innerHTML = B.loading ? tr("<div class=\"empty\"><span class=\"spin\"></span><p style=\"margin-top:10px\">Ищу…</p></div>","<div class=\"empty\"><span class=\"spin\"></span><p style=\"margin-top:10px\">I'm looking...</p></div>") : tr("<div class=\"empty\"><h3>Ничего не найдено</h3><p>Попробуй другой запрос или сбрось фильтры.</p></div>","<div class=\"empty\"><h3>Nothing found</h3><p>Try another request or reset your filters.</p></div>"); drawPager(); return; }
   box.innerHTML = B.hits.map(h => {
     const done = B.installed.has(h.project_id), busy = B.busy.has(h.project_id);
-    const label = B.type === 'modpack' ? 'Создать сборку' : B.ctx ? 'Установить' : 'Установить…';
-    const btn = h.blocked ? `<button class="btn" data-act="open-url" data-url="${esc(h.site_url)}" title="Автор запретил установку из сторонних лаунчеров">${ic('link', 16)} Скачать на сайте</button>` : busy ? '<button class="btn primary" disabled><span class="spin"></span> Ставлю…</button>'
-      : done ? `<button class="btn" disabled>${ic('check', 16)} Установлено</button>`
+    const label = B.type === 'modpack' ? tr("Создать сборку","Create assembly") : B.ctx ? tr("Установить","Install") : tr("Установить…","Install…");
+    const btn = h.blocked ? `<button class="btn" data-act="open-url" data-url="${esc(h.site_url)}${tr("\" title=\"Автор запретил установку из сторонних лаунчеров\">","\" title=\"The author has prohibited installation from third-party launchers\">")}${ic('link', 16)}${tr(" Скачать на сайте</button>"," Download on the website</button>")}` : busy ? tr("<button class=\"btn primary\" disabled><span class=\"spin\"></span> Ставлю…</button>","<button class=\"btn primary\" disabled><span class=\"spin\"></span> I bet...</button>")
+      : done ? `<button class="btn" disabled>${ic('check', 16)}${tr(" Установлено</button>"," Installed</button>")}`
         : `<button class="btn primary" data-act="br-install" data-pid="${esc(h.project_id)}">${ic('download', 16)} ${label}</button>`;
     const open = ` data-act="br-open" data-pid="${esc(h.project_id)}"`;
     return `<article class="hit"><div class="hit-icon ${open ? 'link' : ''}"${open}>${h.icon_url ? `<img src="${esc(h.icon_url)}" alt="" loading="lazy" data-seed="${esc(h.project_id)}">` : art(h.project_id)}</div>
       <div class="hit-main"><h3>${open ? `<a href="#" class="plink"${open}>${esc(h.title)}</a>` : esc(h.title)}<span class="by">${esc(h.author)}</span></h3><p>${esc(h.description)}</p>
-        <div class="chips">${h.categories.map(c => `<span class="chip">${esc(c)}</span>`).join('')}<button class="btn ghost sm site" data-act="open-url" data-url="${B.src === 'curseforge' ? esc(h.site_url) : 'https://modrinth.com/project/' + esc(h.project_id)}">${ic('link', 13)} На сайте</button></div></div>
-      <div class="hit-side">${btn}<span class="dl">${ic('download', 13)} ${esc(fmtNum(h.downloads))}</span></div></article>`;
+        <div class="chips">${h.categories.map(c => `<span class="chip">${esc(c)}</span>`).join('')}<button class="btn ghost sm site" data-act="open-url" data-url="${B.src === 'curseforge' ? esc(h.site_url) : 'https://modrinth.com/project/' + esc(h.project_id)}">${ic('link', 13)}${tr(" На сайте</button></div></div>\n      <div class=\"hit-side\">"," On the website</button></div></div>\n      <div class=\"hit-side\">")}${btn}<span class="dl">${ic('download', 13)} ${esc(fmtNum(h.downloads))}</span></div></article>`;
   }).join('');
   if (B.detail) drawDetail();
   drawPager();
@@ -1108,25 +1057,25 @@ async function installTo(key, h, type) {
   try {
     const d = await api(B.src + '.install', { key, project_id: h.project_id, type, title: h.title, icon_url: h.icon_url, site_url: h.site_url || '' });
     const extra = d.installed.length - 1;
-    toast(`Установлено: ${h.title}${extra > 0 ? ` и ещё ${extra} ${plural(extra, 'зависимость', 'зависимости', 'зависимостей')}` : ''}`, 'ok');
+    toast(`${tr("Установлено: ","Installed: ")}${h.title}${extra > 0 ? `${tr(" и ещё "," and more ")}${extra} ${plural(extra, tr("зависимость","addiction"), tr("зависимости","dependencies"), tr("зависимостей","dependencies"))}` : ''}`, 'ok');
     if (B.ctx === key) B.installed.add(h.project_id);
     refresh().then(() => { const t = $('.tab .n'); const it = getItem(key); if (t && it) t.textContent = it.mods; });
   } catch (e) { toast(e.message, 'error'); } finally { B.busy.delete(h.project_id); drawHits(); }
 }
 function chooseInstance(h, type) {
   const list = locals();
-  if (!list.length) { toast('Сначала создай сборку, в которую поставить это.', 'error'); return; }
+  if (!list.length) { toast(tr("Сначала создай сборку, в которую поставить это.","First, create an assembly to put this in."), 'error'); return; }
   const bad = i => type === 'mod' && (i.loader?.type || 'vanilla') === 'vanilla';
   const firstOk = list.findIndex(i => !bad(i));
   modal({
-    title: `Установить «${h.title}»`,
-    body: `${firstOk < 0 ? '<div class="note warn">Моды работают только с загрузчиком. Ни у одной сборки он не выбран — открой сборку, вкладка «Настройки».</div>' : ''}
-      <div class="radio-list">${list.map((i, n) => `<label class="${bad(i) ? 'dis' : ''}"><input type="radio" name="inst" value="${esc(i.key)}" ${bad(i) ? 'disabled' : n === firstOk ? 'checked' : ''}><div style="flex:1"><b>${esc(i.name)}</b><div class="hint">Minecraft ${esc(i.mc_version)}, ${esc(i.loader_label)}${bad(i) ? ' — нужен загрузчик' : ''}</div></div></label>`).join('')}</div>`,
-    foot: `<button class="btn" data-act="modal-close">Отмена</button><button class="btn primary" id="ch-ok" ${firstOk < 0 ? 'disabled' : ''}>Установить</button>`,
+    title: `${tr("Установить «","Install \"")}${h.title}»`,
+    body: `${firstOk < 0 ? tr("<div class=\"note warn\">Моды работают только с загрузчиком. Ни у одной сборки он не выбран — открой сборку, вкладка «Настройки».</div>","<div class=\"note warn\">Mods only work with the bootloader. It is not selected for any assembly - open the assembly, “Settings” tab.</div>") : ''}
+      <div class="radio-list">${list.map((i, n) => `<label class="${bad(i) ? 'dis' : ''}"><input type="radio" name="inst" value="${esc(i.key)}" ${bad(i) ? 'disabled' : n === firstOk ? 'checked' : ''}><div style="flex:1"><b>${esc(i.name)}</b><div class="hint">Minecraft ${esc(i.mc_version)}, ${esc(i.loader_label)}${bad(i) ? tr(" — нужен загрузчик"," - need a bootloader") : ''}</div></div></label>`).join('')}</div>`,
+    foot: `${tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"ch-ok\" ","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"ch-ok\" ")}${firstOk < 0 ? 'disabled' : ''}${tr(">Установить</button>",">Install</button>")}`,
     onMount: m => {
       $('#ch-ok', m).onclick = () => {
         const r = $('input[name=inst]:checked', m);
-        if (!r) { toast('Выбери сборку, в которую установить', 'error'); return; }
+        if (!r) { toast(tr("Выбери сборку, в которую установить","Select the assembly to install into"), 'error'); return; }
         closeModal(); installTo(r.value, h, type);
       };
     },
@@ -1135,10 +1084,9 @@ function chooseInstance(h, type) {
 
 /* ====================== скриншоты ====================== */
 function shotURL(s) { return `api/shot?key=${enc(s.key)}&file=${enc(s.file)}`; }
-function fmtDateTime(ts) { const d = new Date(ts * 1000); return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); }
+function fmtDateTime(ts) { const d = new Date(ts * 1000); return d.toLocaleDateString(S.theme?.lang === 'en' ? 'en-US' : 'ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) + ', ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); }
 function shotsHTML() {
-  return `<div class="page"><div class="page-head"><div><h1>Скриншоты</h1><p class="sub" id="shots-sub">Все скриншоты из всех сборок</p></div>
-    <div class="head-actions"><select id="shots-filter" aria-label="Сборка"><option value="">Все сборки</option></select><button class="btn" data-act="shots-reload">${ic('refresh')} Обновить</button></div></div><div id="shots-box"></div></div>`;
+  return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Скриншоты</h1><p class=\"sub\" id=\"shots-sub\">Все скриншоты из всех сборок</p></div>\n    <div class=\"head-actions\"><select id=\"shots-filter\" aria-label=\"Сборка\"><option value=\"\">Все сборки</option></select><button class=\"btn\" data-act=\"shots-reload\">","<div class=\"page\"><div class=\"page-head\"><div><h1>Screenshots</h1><p class=\"sub\" id=\"shots-sub\">All screenshots from all builds</p></div>\n    <div class=\"head-actions\"><select id=\"shots-filter\" aria-label=\"Assembly\"><option value=\"\">All builds</option></select><button class=\"btn\" data-act=\"shots-reload\">")}${ic('refresh')}${tr(" Обновить</button></div></div><div id=\"shots-box\"></div></div>"," Update</button></div></div><div id=\"shots-box\"></div></div>")}`;
 }
 async function loadShots() {
   const my = S.shots = { list: null, filter: S.shots?.filter || '', err: '' };
@@ -1155,23 +1103,22 @@ function drawShots() {
     sel.innerHTML = '<option value="">Все сборки</option>' + [...names].map(([k, n]) => `<option value="${esc(k)}" ${k === T.filter ? 'selected' : ''}>${esc(n)}</option>`).join('');
     if (T.filter && !names.has(T.filter)) T.filter = '';
   }
-  if (T.err) { box.innerHTML = `<div class="empty"><h3>Не получилось загрузить скриншоты</h3><p>${esc(T.err)}</p></div>`; return; }
+  if (T.err) { box.innerHTML = `${tr("<div class=\"empty\"><h3>Не получилось загрузить скриншоты</h3><p>","<div class=\"empty\"><h3>Failed to load screenshots</h3><p>")}${esc(T.err)}</p></div>`; return; }
   if (!T.list) { box.innerHTML = '<div class="empty"><span class="spin"></span></div>'; return; }
   const list = shotsVisible();
-  $('#shots-sub').textContent = T.list.length ? `${list.length} ${plural(list.length, 'скриншот', 'скриншота', 'скриншотов')}` : 'Все скриншоты из всех сборок';
-  if (!list.length) { box.innerHTML = `<div class="empty"><h3>Пока нет скриншотов</h3><p>Нажми F2 в игре, и снимок появится здесь с названием сборки.</p></div>`; return; }
-  box.innerHTML = `<div class="shots-grid">${list.map((s, i) => `<button class="shot" data-act="shot-open" data-i="${i}" aria-label="Открыть скриншот"><img src="${shotURL(s)}" alt="" loading="lazy"><span class="cap"><b>${esc(s.inst)}</b><small>${esc(fmtDateTime(s.mtime))}</small></span></button>`).join('')}</div>`;
+  $('#shots-sub').textContent = T.list.length ? `${list.length} ${plural(list.length, tr("скриншот","screenshot"), tr("скриншота","screenshot"), tr("скриншотов","screenshots"))}` : tr("Все скриншоты из всех сборок","All screenshots from all builds");
+  if (!list.length) { box.innerHTML = `${tr("<div class=\"empty\"><h3>Пока нет скриншотов</h3><p>Нажми F2 в игре, и снимок появится здесь с названием сборки.</p></div>","<div class=\"empty\"><h3>No screenshots yet</h3><p>Press F2 in game and the snapshot will appear here with the name of the build.</p></div>")}`; return; }
+  box.innerHTML = `<div class="shots-grid">${list.map((s, i) => `<button class="shot" data-act="shot-open" data-i="${i}${tr("\" aria-label=\"Открыть скриншот\"><img src=\"","\" aria-label=\"Open screenshot\"><img src=\"")}${shotURL(s)}" alt="" loading="lazy"><span class="cap"><b>${esc(s.inst)}</b><small>${esc(fmtDateTime(s.mtime))}</small></span></button>`).join('')}</div>`;
 }
 function shotViewer(i) {
   const list = shotsVisible(); if (!list[i]) return;
   const s = list[i];
   const m = modal({
     title: s.inst, wide: true,
-    body: `<div class="viewer"><button class="btn sq nav" data-act="shot-step" data-d="-1" aria-label="Предыдущий" ${i === 0 ? 'disabled' : ''}>${ic('back')}</button>
-      <img src="${shotURL(s)}" alt=""><button class="btn sq nav fwd" data-act="shot-step" data-d="1" aria-label="Следующий" ${i === list.length - 1 ? 'disabled' : ''}>${ic('back')}</button></div>
+    body: `${tr("<div class=\"viewer\"><button class=\"btn sq nav\" data-act=\"shot-step\" data-d=\"-1\" aria-label=\"Предыдущий\" ","<div class=\"viewer\"><button class=\"btn sq nav\" data-act=\"shot-step\" data-d=\"-1\" aria-label=\"Previous\" ")}${i === 0 ? 'disabled' : ''}>${ic('back')}</button>
+      <img src="${shotURL(s)}${tr("\" alt=\"\"><button class=\"btn sq nav fwd\" data-act=\"shot-step\" data-d=\"1\" aria-label=\"Следующий\" ","\" alt=\"\"><button class=\"btn sq nav fwd\" data-act=\"shot-step\" data-d=\"1\" aria-label=\"Next\" ")}${i === list.length - 1 ? 'disabled' : ''}>${ic('back')}</button></div>
       <p class="hint" style="margin-top:12px">${esc(s.file)} · ${esc(fmtDateTime(s.mtime))} · ${esc(fmtSize(s.size))}</p>`,
-    foot: `<button class="btn danger" data-act="shot-del">${ic('trash', 16)}Удалить</button><span style="flex:1"></span><button class="btn" data-act="shot-copy">${ic('copy', 16)} Копировать</button>
-      <button class="btn" data-act="shot-save">${ic('download', 16)} В «Изображения»</button><button class="btn" data-act="open-sub" data-key="${esc(s.key)}" data-sub="screenshots">${ic('folder', 16)} Папка</button>`,
+    foot: `<button class="btn danger" data-act="shot-del">${ic('trash', 16)}${tr("Удалить</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"shot-copy\">","Delete</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"shot-copy\">")}${ic('copy', 16)}${tr(" Копировать</button>\n      <button class=\"btn\" data-act=\"shot-save\">"," Copy</button>\n      <button class=\"btn\" data-act=\"shot-save\">")}${ic('download', 16)}${tr(" В «Изображения»</button><button class=\"btn\" data-act=\"open-sub\" data-key=\""," In \"Images\"</button><button class=\"btn\" data-act=\"open-sub\" data-key=\"")}${esc(s.key)}" data-sub="screenshots">${ic('folder', 16)}${tr(" Папка</button>"," Folder</button>")}`,
   });
   S.shotIdx = i;
   return m;
@@ -1208,8 +1155,7 @@ function skinAcc() {
   return ms.find(a => a.uuid === S.sk?.uuid) || ms.find(a => a.uuid === S.st.selected) || ms[0] || null;
 }
 function skinsHTML() {
-  return `<div class="page"><div class="page-head"><div><h1>Скины</h1><p class="sub">Смена скина прямо из лаунчера</p></div></div>
-    <div class="empty soon">${ic('shirt', 42)}<h3>Скоро</h3><p>Раздел со скинами ещё готовится. Когда он появится, это будет в обновлении лаунчера.</p></div></div>`;
+  return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Скины</h1><p class=\"sub\">Смена скина прямо из лаунчера</p></div></div>\n    <div class=\"empty soon\">","<div class=\"page\"><div class=\"page-head\"><div><h1>Skins</h1><p class=\"sub\">Change skin directly from the launcher</p></div></div>\n    <div class=\"empty soon\">")}${ic('shirt', 42)}${tr("<h3>Скоро</h3><p>Раздел со скинами ещё готовится. Когда он появится, это будет в обновлении лаунчера.</p></div></div>","<h3>Soon</h3><p>The section with skins is still being prepared. When it appears it will be in a launcher update.</p></div></div>")}`;
 }
 async function loadSkins(full = true) {
   const prev = S.sk || {};
@@ -1222,9 +1168,9 @@ async function loadSkins(full = true) {
   S.sk.loading = false; drawSkins();
 }
 function skinCard(s) {
-  return `<article class="skin"><div class="skin-view"><canvas data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}" data-k="5" aria-label="Скин ${esc(s.name)}"></canvas></div>
-    <div class="skin-info"><b title="${esc(s.name)}">${esc(s.name)}</b><span class="chip">${s.variant === 'slim' ? 'Тонкие руки' : 'Обычные руки'}</span></div>
-    <div class="skin-btns"><button class="btn primary sm" data-act="skin-apply" data-id="${esc(s.id)}" ${S.sk.busy ? 'disabled' : ''}>Надеть</button><button class="btn sm sq" data-act="skin-edit" data-id="${esc(s.id)}" title="Изменить">${ic('sliders', 15)}</button></div></article>`;
+  return `<article class="skin"><div class="skin-view"><canvas data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"5\" aria-label=\"Скин ","\" data-k=\"5\" aria-label=\"Skin ")}${esc(s.name)}"></canvas></div>
+    <div class="skin-info"><b title="${esc(s.name)}">${esc(s.name)}</b><span class="chip">${s.variant === 'slim' ? tr("Тонкие руки","Thin hands") : tr("Обычные руки","Regular hands")}</span></div>
+    <div class="skin-btns"><button class="btn primary sm" data-act="skin-apply" data-id="${esc(s.id)}" ${S.sk.busy ? 'disabled' : ''}${tr(">Надеть</button><button class=\"btn sm sq\" data-act=\"skin-edit\" data-id=\"",">Put on</button><button class=\"btn sm sq\" data-act=\"skin-edit\" data-id=\"")}${esc(s.id)}${tr("\" title=\"Изменить\">","\" title=\"Change\">")}${ic('sliders', 15)}</button></div></article>`;
 }
 function drawSkins() {
   const box = $('#skins-box'), K = S.sk;
@@ -1233,46 +1179,43 @@ function drawSkins() {
   let top;
   if (!ms.length) {
     const ely = accs.some(a => a.type === 'ely');
-    top = `<div class="panel noacc"><h2 class="sec">Нужен аккаунт Microsoft</h2><p>Скин лицензионного аккаунта хранится у Mojang, поэтому его можно менять только после входа через Microsoft.${ely ? ' Скин аккаунта Ely.by меняется на сайте ely.by.' : ''}</p>
-      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${ic('plus')} Войти через Microsoft</button>${ely ? `<button class="btn" data-act="open-url" data-url="https://ely.by/skins">${ic('link', 15)} Скины Ely.by</button>` : ''}</div></div>`;
+    top = `${tr("<div class=\"panel noacc\"><h2 class=\"sec\">Нужен аккаунт Microsoft</h2><p>Скин лицензионного аккаунта хранится у Mojang, поэтому его можно менять только после входа через Microsoft.","<div class=\"panel noacc\"><h2 class=\"sec\">Microsoft account required</h2><p>The licensed account skin is stored by Mojang, so it can only be changed after logging in through Microsoft.")}${ely ? tr(" Скин аккаунта Ely.by меняется на сайте ely.by."," The Ely.by account skin changes on the ely.by website.") : ''}</p>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${ic('plus')}${tr(" Войти через Microsoft</button>"," Login with Microsoft</button>")}${ely ? `<button class="btn" data-act="open-url" data-url="https://ely.by/skins">${ic('link', 15)}${tr(" Скины Ely.by</button>"," Skins Ely.by</button>")}` : ''}</div></div>`;
   } else {
     const P = K.profile;
-    const capes = P?.capes?.length ? `<div class="capes"><span class="hint">Плащ</span><div class="seg"><button data-act="cape-set" data-id="" class="${P.capes.some(c => c.active) ? '' : 'on'}">Без плаща</button>${P.capes.map(c => `<button data-act="cape-set" data-id="${esc(c.id)}" class="${c.active ? 'on' : ''}">${esc(c.alias)}</button>`).join('')}</div></div>` : '';
-    top = `<div class="panel current"><div class="cur-view">${P ? `<canvas data-skin="api/skinurl?uuid=${enc(acc.uuid)}&t=${P.skin_url ? enc(P.skin_url.slice(-12)) : 'x'}" data-variant="${P.variant}" data-k="9" aria-label="Текущий скин"></canvas>` : (K.loading ? '<span class="spin"></span>' : '')}</div>
-      <div class="cur-info"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2>${esc(acc.name)}</h2>${ms.length > 1 ? `<select id="skin-acc" aria-label="Аккаунт">${ms.map(a => `<option value="${esc(a.uuid)}" ${a.uuid === acc.uuid ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>` : ''}</div>
-        <p class="hint">${K.loading ? 'Загружаю профиль…' : P ? (P.skin_url ? `Сейчас надет скин с ${P.variant === 'slim' ? 'тонкими' : 'обычными'} руками` : 'Сейчас надет стандартный скин') : ''}</p>
+    const capes = P?.capes?.length ? `${tr("<div class=\"capes\"><span class=\"hint\">Плащ</span><div class=\"seg\"><button data-act=\"cape-set\" data-id=\"\" class=\"","<div class=\"capes\"><span class=\"hint\">Cloak</span><div class=\"seg\"><button data-act=\"cape-set\" data-id=\"\" class=\"")}${P.capes.some(c => c.active) ? '' : 'on'}${tr("\">Без плаща</button>","\">Without a cloak</button>")}${P.capes.map(c => `<button data-act="cape-set" data-id="${esc(c.id)}" class="${c.active ? 'on' : ''}">${esc(c.alias)}</button>`).join('')}</div></div>` : '';
+    top = `<div class="panel current"><div class="cur-view">${P ? `<canvas data-skin="api/skinurl?uuid=${enc(acc.uuid)}&t=${P.skin_url ? enc(P.skin_url.slice(-12)) : 'x'}" data-variant="${P.variant}${tr("\" data-k=\"9\" aria-label=\"Текущий скин\"></canvas>","\" data-k=\"9\" aria-label=\"Current skin\"></canvas>")}` : (K.loading ? '<span class="spin"></span>' : '')}</div>
+      <div class="cur-info"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2>${esc(acc.name)}</h2>${ms.length > 1 ? `${tr("<select id=\"skin-acc\" aria-label=\"Аккаунт\">","<select id=\"skin-acc\" aria-label=\"Account\">")}${ms.map(a => `<option value="${esc(a.uuid)}" ${a.uuid === acc.uuid ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>` : ''}</div>
+        <p class="hint">${K.loading ? tr("Загружаю профиль…","Loading profile...") : P ? (P.skin_url ? `${tr("Сейчас надет скин с ","Currently wearing skin with ")}${P.variant === 'slim' ? tr("тонкими","thin") : tr("обычными","ordinary")}${tr(" руками"," hands")}` : tr("Сейчас надет стандартный скин","Currently wearing the standard skin")) : ''}</p>
         ${K.err ? `<div class="note warn" style="margin-top:12px">${esc(K.err)}</div>` : ''}${capes}
-        ${P ? `<div class="cur-btns"><button class="btn" data-act="skin-save-current" ${P.skin_url ? '' : 'disabled'}>${ic('download', 16)} Сохранить в библиотеку</button><button class="btn" data-act="skin-reset" ${P.skin_url ? '' : 'disabled'}>Сбросить на стандартный</button></div>` : K.err ? `<div class="cur-btns"><button class="btn" data-act="skins-reload">${ic('refresh', 16)} Повторить</button></div>` : ''}</div></div>`;
+        ${P ? `<div class="cur-btns"><button class="btn" data-act="skin-save-current" ${P.skin_url ? '' : 'disabled'}>${ic('download', 16)}${tr(" Сохранить в библиотеку</button><button class=\"btn\" data-act=\"skin-reset\" "," Save to library</button><button class=\"btn\" data-act=\"skin-reset\" ")}${P.skin_url ? '' : 'disabled'}${tr(">Сбросить на стандартный</button></div>",">Reset to standard</button></div>")}` : K.err ? `<div class="cur-btns"><button class="btn" data-act="skins-reload">${ic('refresh', 16)}${tr(" Повторить</button></div>"," Repeat</button></div>")}` : ''}</div></div>`;
   }
   const lib = K.list ? (K.list.length ? `<div class="skin-grid">${K.list.map(skinCard).join('')}</div>`
-    : `<div class="empty" style="padding:34px 10px"><h3>Библиотека пуста</h3><p>Загрузи свой .png (64×64), возьми скин любого игрока по нику или сохрани текущий.</p></div>`) : '<div class="empty"><span class="spin"></span></div>';
-  box.innerHTML = `${top}<h2 class="sec" style="margin:26px 0 12px">Моя библиотека</h2>${lib}${ms.length ? '' : '<p class="hint" style="margin-top:12px">Библиотеку можно пополнять и без входа: скины сохранятся и пригодятся позже.</p>'}`;
+    : `${tr("<div class=\"empty\" style=\"padding:34px 10px\"><h3>Библиотека пуста</h3><p>Загрузи свой .png (64×64), возьми скин любого игрока по нику или сохрани текущий.</p></div>","<div class=\"empty\" style=\"padding:34px 10px\"><h3>The library is empty</h3><p>Upload your .png (64×64), take the skin of any player by nickname or save the current one.</p></div>")}`) : '<div class="empty"><span class="spin"></span></div>';
+  box.innerHTML = `${top}${tr("<h2 class=\"sec\" style=\"margin:26px 0 12px\">Моя библиотека</h2>","<h2 class=\"sec\" style=\"margin:26px 0 12px\">My library</h2>")}${lib}${ms.length ? '' : tr("<p class=\"hint\" style=\"margin-top:12px\">Библиотеку можно пополнять и без входа: скины сохранятся и пригодятся позже.</p>","<p class=\"hint\" style=\"margin-top:12px\">You can add to your library without logging in: the skins will be saved and will be useful later.</p>")}`;
   hydrateSkins(box);
 }
 function skinEdit(id) {
   const s = (S.sk.list || []).find(x => x.id === id); if (!s) return;
   modal({
-    title: 'Скин',
-    body: `<div style="display:flex;gap:20px;align-items:flex-start"><div class="skin-view big"><canvas data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}" data-k="8"></canvas></div><div style="flex:1">
-      <label class="fld"><span>Название</span><input id="sk-name" value="${esc(s.name)}" maxlength="40"></label>
-      <div class="fld"><span>Руки</span><div class="seg" id="sk-var"><button data-v="classic" class="${s.variant === 'classic' ? 'on' : ''}">Обычные (Steve)</button><button data-v="slim" class="${s.variant === 'slim' ? 'on' : ''}">Тонкие (Alex)</button></div>
-      <small>Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.</small></div></div></div>`,
-    foot: `<button class="btn danger" id="sk-del">${ic('trash', 16)}Удалить</button><span style="flex:1"></span><button class="btn" data-act="modal-close">Отмена</button><button class="btn primary" id="sk-ok">Сохранить</button>`,
+    title: tr("Скин","Skin"),
+    body: `<div style="display:flex;gap:20px;align-items:flex-start"><div class="skin-view big"><canvas data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Название</span><input id=\"sk-name\" value=\"","\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Name</span><input id=\"sk-name\" value=\"")}${esc(s.name)}${tr("\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Руки</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"","\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Hands</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"")}${s.variant === 'classic' ? 'on' : ''}${tr("\">Обычные (Steve)</button><button data-v=\"slim\" class=\"","\">Regular (Steve)</button><button data-v=\"slim\" class=\"")}${s.variant === 'slim' ? 'on' : ''}${tr("\">Тонкие (Alex)</button></div>\n      <small>Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.</small></div></div></div>","\">Thin (Alex)</button></div>\n      <small>If a skin's arms look cropped or have a black stripe, switch this option.</small></div></div></div>")}`,
+    foot: `<button class="btn danger" id="sk-del">${ic('trash', 16)}${tr("Удалить</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"sk-ok\">Сохранить</button>","Delete</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"sk-ok\">Save</button>")}`,
     onMount: m => {
       hydrateSkins(m);
       let v = s.variant;
       $$('#sk-var button', m).forEach(b => b.onclick = () => { v = b.dataset.v; $$('#sk-var button', m).forEach(x => x.classList.toggle('on', x === b)); const cv = $('canvas', m); cv.dataset.variant = v; cv.dataset.done = ''; hydrateSkins(m); });
       $('#sk-ok', m).onclick = async () => { try { await api('skins.update', { id, name: $('#sk-name', m).value, variant: v }); closeModal(); await loadSkins(false); } catch (e) { toast(e.message, 'error'); } };
-      $('#sk-del', m).onclick = async () => { try { await api('skins.delete', { id }); closeModal(); toast('Скин удалён из библиотеки', 'ok'); await loadSkins(false); } catch (e) { toast(e.message, 'error'); } };
+      $('#sk-del', m).onclick = async () => { try { await api('skins.delete', { id }); closeModal(); toast(tr("Скин удалён из библиотеки","Skin removed from library"), 'ok'); await loadSkins(false); } catch (e) { toast(e.message, 'error'); } };
     },
   });
 }
 function skinLookup() {
   modal({
-    title: 'Скин игрока', body: `<label class="fld"><span>Ник игрока Minecraft</span><input id="sk-nick" placeholder="Например, Notch" maxlength="16" autocomplete="off"><small>Скин добавится в твою библиотеку, потом его можно надеть.</small></label>`,
-    foot: `<button class="btn" data-act="modal-close">Отмена</button><button class="btn primary" id="sk-go">Найти</button>`,
+    title: tr("Скин игрока","Player skin"), body: `${tr("<label class=\"fld\"><span>Ник игрока Minecraft</span><input id=\"sk-nick\" placeholder=\"Например, Notch\" maxlength=\"16\" autocomplete=\"off\"><small>Скин добавится в твою библиотеку, потом его можно надеть.</small></label>","<label class=\"fld\"><span>Minecraft player nickname</span><input id=\"sk-nick\" placeholder=\"For example, Notch\" maxlength=\"16\" autocomplete=\"off\"><small>The skin will be added to your library, then you can equip it.</small></label>")}`,
+    foot: `${tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"sk-go\">Найти</button>","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"sk-go\">Find</button>")}`,
     onMount: m => {
-      const go = async () => { const b = $('#sk-go', m); b.disabled = true; try { await api('skins.lookup', { nick: $('#sk-nick', m).value }); closeModal(); toast('Скин добавлен в библиотеку', 'ok'); await loadSkins(false); } catch (e) { toast(e.message, 'error'); b.disabled = false; } };
+      const go = async () => { const b = $('#sk-go', m); b.disabled = true; try { await api('skins.lookup', { nick: $('#sk-nick', m).value }); closeModal(); toast(tr("Скин добавлен в библиотеку","Skin added to library"), 'ok'); await loadSkins(false); } catch (e) { toast(e.message, 'error'); b.disabled = false; } };
       $('#sk-go', m).onclick = go; $('#sk-nick', m).onkeydown = e => { if (e.key === 'Enter') go(); };
     },
   });
@@ -1300,20 +1243,20 @@ async function loadNews(force) {
   N.loading = false;
   if (route().name === 'news') { drawNews(); markNewsSeen(); } else renderRail(route());
 }
-function newsDate(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return ''; return `${+m[3]} ${['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'][+m[2] - 1]} ${m[1]}`; }
-function newsHTML() { return `<div class="page"><div class="page-head"><div><h1>Новости</h1><p class="sub">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class="head-actions"><button class="btn" data-act="news-reload">${ic('refresh', 15)} Обновить</button></div></div><div id="news-list"></div></div>`; }
+function newsDate(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return ''; return `${+m[3]} ${[tr("января","January"), tr("февраля","February"), tr("марта","Martha"), tr("апреля","April"), tr("мая","May"), tr("июня","June"), tr("июля","July"), tr("августа","August"), tr("сентября","September"), tr("октября","October"), tr("ноября","November"), tr("декабря","December")][+m[2] - 1]} ${m[1]}`; }
+function newsHTML() { return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Новости</h1><p class=\"sub\">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">","<div class=\"page\"><div class=\"page-head\"><div><h1>News</h1><p class=\"sub\">What's new in ATL Launcher: changes in each version</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">")}${ic('refresh', 15)}${tr(" Обновить</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">"," Update</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">")}${tr("Важное объявление: проверка Microsoft","Important announcement: Microsoft review")}</h2><p style="font-size:18px;line-height:1.6">${tr("Мы готовим ATL Launcher к проверке для работы со входом Microsoft. На время проверки вход через Ely.by и запуск сборок временно недоступны. Сохранённые аккаунты, сборки, моды и миры не удаляются. После завершения проверки мы сообщим о дальнейших изменениях здесь, в новостях.","We are preparing ATL Launcher for Microsoft authentication review. Ely.by sign-in and launching instances are temporarily unavailable during the review. Your saved accounts, instances, mods and worlds will not be deleted. We will post updates here once the review is complete.")}</p></article><div id="news-list"></div></div>`; }
 function drawNews() {
   const box = $('#news-list'), N = S.news; if (!box || !N) return;
-  if (N.loading && !N.list) { box.innerHTML = '<div class="empty"><span class="spin"></span><p style="margin-top:12px">Загружаю новости…</p></div>'; return; }
-  if (N.err && !N.list) { box.innerHTML = `<div class="empty"><h3>Не удалось загрузить новости</h3><p>${esc(N.err)}</p></div>`; return; }
-  if (!N.list || !N.list.length) { box.innerHTML = '<div class="empty"><h3>Пока ничего нет</h3><p>Здесь будут появляться описания обновлений.</p></div>'; return; }
+  if (N.loading && !N.list) { box.innerHTML = tr("<div class=\"empty\"><span class=\"spin\"></span><p style=\"margin-top:12px\">Загружаю новости…</p></div>","<div class=\"empty\"><span class=\"spin\"></span><p style=\"margin-top:12px\">Loading news...</p></div>"); return; }
+  if (N.err && !N.list) { box.innerHTML = `${tr("<div class=\"empty\"><h3>Не удалось загрузить новости</h3><p>","<div class=\"empty\"><h3>Failed to load news</h3><p>")}${esc(N.err)}</p></div>`; return; }
+  if (!N.list || !N.list.length) { box.innerHTML = tr("<div class=\"empty\"><h3>Пока ничего нет</h3><p>Здесь будут появляться описания обновлений.</p></div>","<div class=\"empty\"><h3>There's nothing yet</h3><p>Update descriptions will appear here.</p></div>"); return; }
   const cur = S.st.version;
   box.innerHTML = N.list.map((n, i) => {
     const lines = String(n.body || '').split('\n'), fi = lines.findIndex(l => l.trim()), isFix = fi >= 0 && /^\s*hotfix\b/i.test(lines[fi]);
     if (isFix) lines[fi] = lines[fi].replace(/^\s*hotfix\s*[:\-–—]?\s*/i, '');
     const fixTag = isFix ? '<span class="news-tag fix">Hotfix</span> ' : '';
-    const tag = fixTag + (n.version === cur ? '<span class="news-tag cur">У тебя эта версия</span>' : i === 0 && newerVer(n.version, cur) ? '<span class="news-tag new">Новая</span>' : '');
-    return `<article class="panel news-item"><h2 class="sec">ATL Launcher ${esc(n.version)} ${tag}</h2>${n.date ? `<p class="news-date">${esc(newsDate(n.date))}</p>` : ''}<div class="md">${mdHtml(lines.join('\n')) || '<p class="hint">Описания нет.</p>'}</div>${n.url ? `<p style="margin-top:12px"><button class="btn ghost sm" data-act="open-link" data-url="${esc(n.url)}">${ic('link', 13)} Открыть на GitHub</button></p>` : ''}</article>`;
+    const tag = fixTag + (n.version === cur ? tr("<span class=\"news-tag cur\">У тебя эта версия</span>","<span class=\"news-tag cur\">You have this version</span>") : i === 0 && newerVer(n.version, cur) ? tr("<span class=\"news-tag new\">Новая</span>","<span class=\"news-tag new\">New</span>") : '');
+    return `<article class="panel news-item"><h2 class="sec">ATL Launcher ${esc(n.version)} ${tag}</h2>${n.date ? `<p class="news-date">${esc(newsDate(n.date))}</p>` : ''}<div class="md">${mdHtml(lines.join('\n')) || tr("<p class=\"hint\">Описания нет.</p>","<p class=\"hint\">No description.</p>")}</div>${n.url ? `<p style="margin-top:12px"><button class="btn ghost sm" data-act="open-link" data-url="${esc(n.url)}">${ic('link', 13)}${tr(" Открыть на GitHub</button></p>"," Open on GitHub</button></p>")}` : ''}</article>`;
   }).join('');
 }
 const newerVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
@@ -1629,12 +1572,15 @@ function applyFx(t) {
   if (FX.still) { FX.t = 3; fxFrame(performance.now()); } else FX.raf = requestAnimationFrame(fxLoop);
 }
 
-const KEEP_KEYS = ['event', 'sound', 'news_seen', 'br_limit'];
+const tr = (ru, en) => (S.theme?.lang === 'en' ? en : ru);
+const STATIC_TRANSLATIONS = {"(возможно, они заняты)":"(maybe they are busy)","(копия)":"(copy)",", играли":", played",", скачанная Java и кэш. Настройки и аккаунты останутся.":", downloaded Java and cache. Settings and accounts will remain.",". Введи версию вручную.":". Enter the version manually.",". Выбери другую версию игры или загрузчик.":". Choose a different game version or loader.",". Друзья попадут в него.":". Friends will get into it.",". Нажми на него и играй.":". Click on it and play.",". Не удалось:":". Failed:",". Открой мир для сети.":". Open up the world to the network.",". Праздник включается сам, в остальное время действует текущий сезон.":". The holiday turns on itself, the rest of the time the current season applies.",". Стиль меняет не только цвета, но и шрифты, кнопки и рамки. Стиль нельзя сочетать с сезоном или праздником: сначала выключи эффект.":". The style changes not only the colors, but also the fonts, buttons and frames. The style cannot be combined with the season or holiday: first turn off the effect.",". Установить: Настройки → Обновления":". Install: Settings → Updates",". Установка берёт последнюю подходящую.":". The installation takes the last suitable one.",".mrpack с Modrinth, экспорт ATL Launcher или .zip из Prism / MultiMC":".mrpack from Modrinth, ATL Launcher export or .zip from Prism/MultiMC",": авторы запретили загрузку из лаунчеров. Скачай их на сайте CurseForge и добавь во вкладке «Моды».":": The authors have prohibited downloading from launchers. Download them from the CurseForge website and add them in the “Mods” tab.","ATL Launcher делается в свободное время. Если лаунчер пригодился, можно поддержать его на Boosty.":"ATL Launcher is made in my free time. If the launcher is useful, you can support it on Boosty.","CurseForge пока недоступен":"CurseForge is not yet available","«Комната друзей»":"\"Friends' Room\"","» будет удалена вместе с мирами, модами и настройками. Это нельзя отменить.":"\" will be deleted along with worlds, mods and settings. This cannot be undone.","» будет удалён навсегда. Сначала можно сделать резервную копию.":"\" will be deleted forever. You can make a backup first.","» добавлена":"» added","» надет. В игре он обновится при следующем входе":"» put on. The game will update the next time you log in","» создана":"» created","Автоматически":"Automatically","Автор запретил установку из сторонних лаунчеров":"The author has prohibited installation from third-party launchers","Аккаунт":"Account","Аккаунт Microsoft добавлен":"Microsoft account added","Аккаунты и сервисы":"Accounts and services","Альфа":"Alpha","Анимированные":"Animated","Аргументы JVM":"JVM Arguments","Архив можно отправить другу — он импортирует его в своём лаунчере.":"You can send the archive to a friend - he will import it in his launcher.","Без плаща":"Without a cloak","Без эффектов":"No effects","Бета":"Beta","Библиотека":"Library","Библиотека пуста":"The library is empty","Библиотеки":"Libraries","Библиотеку можно пополнять и без входа: скины сохранятся и пригодятся позже.":"You can add to your library without logging in: the skins will be saved and will be useful later.","Биомы":"Biomes","Бой":"Fight","Будут безвозвратно удалены":"Will be permanently deleted","В «Изображения»":"In \"Images\"","В сборке есть моды, но загрузчик не выбран — они не заработают. Выбери Fabric, Quilt, Forge или NeoForge на вкладке «Настройки».":"The assembly contains mods, but the loader is not selected - they will not work. Select Fabric, Quilt, Forge or NeoForge from the Settings tab.","В файле мода нет описания.":"There is no description in the mod file.","В этой сборке нет модов.":"There are no mods in this build.","Важное объявление: проверка Microsoft":"Important Announcement: Microsoft Verification","Введи версию вручную":"Enter version manually","Введи код из приложения-аутентификатора в нижнее поле.":"Enter the code from the authenticator application in the lower field.","Вейпорвейв":"Vaporwave","Вернётся стандартный скин Minecraft. Твой текущий скин пропадёт, если не сохранить его в библиотеку.":"The standard Minecraft skin will return. Your current skin will be lost if you do not save it to your library.","Версии":"Versions","Версия":"Version","Версия Minecraft":"Minecraft version","Версия загрузчика":"Bootloader version","Весна":"Spring","Вид:":"View:","Вики":"Vicki","Включить":"Turn on","Включить миры (архив станет больше)":"Include worlds (the archive will become larger)","Вместе с мирами, модами и настройками. Это нельзя отменить.":"Along with worlds, mods and settings. This cannot be undone.","Внешний вид":"Appearance","Возможно, её удалили или сервер сборок сейчас недоступен.":"It may have been removed or the build server is currently unavailable.","Войди через Microsoft. Запуск сборок временно приостановлен на время проверки.":"Sign in with Microsoft. The launch of assemblies is temporarily suspended for the duration of the review.","Войти":"Login","Войти по коду":"Login using code","Войти через Microsoft":"Login with Microsoft","Временно недоступно":"Temporarily unavailable","Время в игре":"Time in game","Все моды актуальны":"All mods are current","Все сборки":"All builds","Все скриншоты из всех сборок":"All screenshots from all builds","Вставь код комнаты":"Insert room code","Вставь код от друга":"Paste a code from a friend","Всё и сразу":"Everything at once","Вход через Ely.by":"Login via Ely.by","Вход через Microsoft":"Login with Microsoft","Вчера":"Yesterday","Выбери или перетащи файл сборки":"Select or drag an assembly file","Выбери сборку, в которую установить":"Select the assembly to install into","Выбрать значок":"Select icon","Выбрать файл":"Select file","Выйти из комнаты":"Leave the room","Выключить":"Turn off","Вышла новая версия":"New version released","Газета":"Newspaper","Галерея (":"Gallery (","Генерация мира":"World generation","Готовится":"Getting ready","Готовлю запуск":"I'm preparing to launch","Готово":"Ready","Готово, удалено папок:":"Done, deleted folders:","Графит":"Graphite","Данные":"Data","Датапаки":"Datapacks","Действия":"Actions","Декор":"Decor","День влюблённых":"Valentine's Day","Для Minecraft":"For Minecraft","Для выбранной версии игры и загрузчика этого проекта нет.":"This project does not exist for the selected version of the game and the loader.","Для модов":"For mods","Для серверов":"For servers","Добавить":"Add","Добавить .jar":"Add .jar","Добавить Microsoft":"Add Microsoft","Добавить аккаунт":"Add account","Добавлено файлов:":"Files added:","Добро пожаловать,":"Welcome,","Дополнительно":"Additionally","Достигнут лимит выбранных тегов":"The limit of selected tags has been reached","Доступна новая версия:":"New version available:","Друзей подключено:":"Friends connected:","Еда":"Food","Если мир не появился, нажми «Прямое подключение» и введи адрес":"If the world does not appear, click “Direct connection” and enter the address","Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.":"If a skin's arms look cropped or have a black stripe, switch this option.","Если уверен, напиши слово":"If you are sure, write the word","Есть новости":"There is news","Есть обновление":"There is an update","Ещё":"More","Ещё не запускали":"Haven't launched yet","Жду подтверждения…":"I'm waiting for confirmation...","Жду, пока ты войдёшь в браузере…":"I'm waiting for you to log in to your browser...","Журнал":"Magazine","Журнал игры":"Game log","Журнал последнего запуска":"Last run log","Журнал появится после запуска игры.":"The log will appear after starting the game.","Журнал скопирован":"Magazine copied","Загружаю новости…":"Loading news...","Загружаю профиль…":"Loading profile...","Загружаю…":"Loading...","Загрузи свой .png (64×64), возьми скин любого игрока по нику или сохрани текущий.":"Upload your .png (64×64), take the skin of any player by nickname or save the current one.","Загрузчик":"Loader","Загрузчик модов":"Mod Loader","Закат":"Sunset","Закрыть":"Close","Закрыть комнату":"Close the room","Запуск временно приостановлен":"The launch is temporarily suspended","Запусти игру, открой свой мир и в меню паузы нажми «Открыть для сети». Лаунчер сам найдёт порт. Если игра запущена не из лаунчера, впиши порт вручную.":"Start the game, open your world and in the pause menu click “Open for the network”. The launcher will find the port itself. If the game is not launched from the launcher, enter the port manually.","Запущена":"Launched","Звуки":"Sounds","Звуки интерфейса":"Interface sounds","Здесь будут появляться описания обновлений.":"Update descriptions will appear here.","Здесь появятся твои сборки":"Your builds will appear here","Зелёные буквы на чёрном, строки развёртки как у старого монитора":"Green letters on black, scan lines like an old monitor","Зима":"Winter","Значок":"Icon","Золотистые светлячки и солнечные блики":"Golden fireflies and sun glare","Игра":"Game","Игра запущена":"The game has started","Игра запущена, журнал обновляется":"The game is running, the magazine is being updated","Игра идёт напрямую между компьютерами (шифруется), а если не получается, через публичный сервер-посредник. Работает только для Minecraft. Все должны быть на одной и той же версии игры.":"The game runs directly between computers (encrypted), and if that doesn’t work, through a public intermediary server. Only works for Minecraft. Everyone must be on the same version of the game.","Играйте вместе по сети без настройки роутера и без VPN":"Play together online without setting up a router or VPN","Играть":"Play","Идёт подготовка к запуску":"Preparations for launch are underway","Изменения применяются сразу и запоминаются.":"Changes are applied immediately and remembered.","Изменить":"Change","Импорт":"Import","Импорт из файла":"Import from file","Импортирую «":"Importing \"","Искать на":"Search on","Искать на Modrinth":"Search on Modrinth","Исследования":"Research","Источник файла неизвестен, поэтому галерея и версии из каталога недоступны.":"The source of the file is unknown, so the gallery and catalog versions are not available.","Исходный код":"Source code","Ищу…":"I'm looking...","Как ваниль":"Like vanilla","Каменные кнопки, блок земли с травой":"Stone buttons, block of land with grass","Карты и информация":"Maps and information","Категории CurseForge не найдены":"CurseForge categories not found","Квесты":"Quests","Киберпанк":"Cyberpunk","Клиент:":"Client:","Кнопка «Играть»":"Play button","Кнопки, выделение, значки":"Buttons, highlighting, icons","Код двухфакторной защиты":"Two-factor security code","Код комнаты":"Room code","Копировать":"Copy","Копирую…":"I'm copying...","Копия сборки":"Assembly copy","Копия создана":"Copy created","Копия сохранена:":"Copy saved:","Кружащиеся осенние листья":"Swirling autumn leaves","Лепестки сакуры и тёплое свечение":"Sakura petals and warm glow","Лес":"Forest","Лето":"Summer","Лицензия:":"License:","Любая версия":"Any version","Любой загрузчик":"Any bootloader","Лёгкие":"Lungs","Лёгкие фоновые эффекты для стандартного стиля: нельзя сочетать со стилем: сначала выбери «Стандартный» стиль. Они не мешают кликам и останавливаются, когда окно свёрнуто. Если включено «Уменьшение движения» в Windows, показывается неподвижный кадр.":"Light background effects for the standard style: cannot be combined with the style: first select the “Standard” style. They do not interfere with clicks and stop when the window is minimized. When Reduce Motion is enabled in Windows, a still frame is shown.","Магия":"Magic","Майнкрафт":"Minecraft","Механики":"Mechanics","Мини-игры":"Mini games","Минимализм":"Minimalism","Мир «":"World \"","Мир для друзей":"A world for friends","Мир удалён":"The world is removed","Миров пока нет":"There are no worlds yet","Миры":"Worlds","Миры, моды, настройки":"Worlds, mods, settings","Мобы":"Mobs","Модов пока нет":"No mods yet","Моды":"Mods","Моды работают только с загрузчиком. Ни у одной сборки он не выбран — открой сборку, вкладка «Настройки».":"Mods only work with the bootloader. It is not selected for any assembly - open the assembly, “Settings” tab.","Моды, шейдеры, ресурспаки и готовые сборки с Modrinth и CurseForge":"Mods, shaders, resource packs and ready-made assemblies from Modrinth and CurseForge","Можно переопределить в настройках каждой сборки.":"Can be overridden in the settings of each build.","Моя библиотека":"My library","Мультиплеер":"Multiplayer","Мультяшные":"cartoon","Мы готовим ATL Launcher к проверке для работы со входом Microsoft. На время проверки вход через Ely.by и запуск сборок временно недоступны. Сохранённые аккаунты, сборки, моды и миры не удаляются. После завершения проверки мы сообщим о дальнейших изменениях здесь, в новостях.":"We are preparing ATL Launcher for testing to work with Microsoft login. During testing, logging in through Ely.by and launching builds are temporarily unavailable. Saved accounts, builds, mods and worlds are not deleted. Once the review is complete, we will announce further changes here in the news.","На сайте":"On the website","Надеть":"Put on","Нажми F2 в игре, и снимок появится здесь с названием сборки.":"Press F2 in game and the snapshot will appear here with the name of the build.","Назад к списку":"Back to list","Название":"Name","Название копии":"Copy name","Найден открытый мир на порту":"Found an open world on the port","Найдена версия":"Version found","Найдено обновлений:":"Updates found:","Найти":"Find","Найти сборку":"Find assembly","Например, 1.20.1":"For example, 1.20.1","Например, Notch":"For example, Notch","Например, Выживание":"For example, Survival","Настройки":"Settings","Настройки сохранены":"Settings saved","Начни с аккаунта":"Start with an account","Не получилось загрузить версии":"Failed to download versions","Не получилось загрузить каталог":"Failed to load catalog","Не получилось загрузить скриншоты":"Failed to load screenshots","Не получилось открыть страницу":"Could not open the page","Не удалось загрузить данные":"Failed to load data","Не удалось загрузить новости":"Failed to load news","Не удалось загрузить список версий:":"Failed to load version list:","Не удалось обработать картинку":"Failed to process the image","Не удалось прочитать картинку":"Couldn't read the picture","Не удалось скопировать":"Failed to copy","Не удалось скопировать — выдели текст вручную":"Failed to copy - select text manually","Не удалось скопировать. Используй «В «Изображения»».":"Failed to copy. Use \"In \"Images\"\".","Недавние":"Recent","Нельзя включить сезон или праздник вместе со стилем. Сначала выбери «Стандартный» стиль.":"You cannot include a season or holiday along with a style. First, select the \"Standard\" style.","Нельзя включить стиль вместе с сезоном или праздником. Сначала выбери «Без эффектов» в разделе «Сезоны и праздники».":"You cannot incorporate style with a season or holiday. First, select “No Effects” under “Seasons and Holidays.”","Необязательно. Если ключ уже встроен в лаунчер, оставь поле пустым. Свой бесплатный ключ: console.curseforge.com → API keys.":"Optional. If the key is already built into the launcher, leave the field blank. Your free key: console.curseforge.com → API keys.","Неон, срезанные углы и жёлтые акценты":"Neon, cut corners and yellow accents","Нет связи с лаунчером. Возможно, он был закрыт — запусти его снова.":"There is no connection with the launcher. It may have been closed - open it again.","Ник игрока Minecraft":"Minecraft player nickname","Ник или e-mail":"Nick or email","Ничего не найдено":"Nothing found","Ничего не нашлось":"Nothing found","Новая":"New","Новая сборка":"New build","Новости":"News","Новые":"New","Новый год":"New Year","Нужен аккаунт Microsoft":"Microsoft account required","Обзор":"Review","Обновить":"Update","Обновить все (":"Update all (","Обновить и перезапустить":"Update and restart","Обновления":"Updates","Обновлено модов:":"Updated mods:","Обновлён:":"Updated:","Обновлённые":"Updated","Общая":"General","Общая,":"General,","Общая:":"General:","Обычные (Steve)":"Regular (Steve)","Обычные руки":"Regular hands","Обычный вид":"Normal view","Океан":"Ocean","Они появятся после первого запуска игры.":"They will appear after the first launch of the game.","Опасная зона":"Danger zone","Описание":"Description","Описания изменений нет.":"There are no descriptions of changes.","Описания нет.":"No description.","Оптимизация":"Optimization","Осень":"Autumn","Основной цвет":"Main color","Оставь пустым — лаунчер сам скачает нужную Java.":"Leave it empty - the launcher will download the required Java itself.","Остальные оттенки подбираются сами":"The remaining shades are selected independently","Остановить":"Stop","Открой Minecraft: в «Сетевой игре» появится мир":"Open Minecraft: a world will appear in Multiplayer","Открой страницу и введи этот код. Войди в аккаунт, на котором куплен Minecraft.":"Open the page and enter this code. Log in to the account you used to purchase Minecraft.","Открылась страница Microsoft. Войди там в аккаунт, на котором куплен Minecraft. Пароль вводится на сайте Microsoft, лаунчер его не видит.":"The Microsoft page opened. Log in to the account you used to purchase Minecraft. The password is entered on the Microsoft website, the launcher does not see it.","Открыть":"Open","Открыть на GitHub":"Open on GitHub","Открыть настройки":"Open settings","Открыть папку":"Open folder","Открыть скриншот":"Open screenshot","Открыть страницу":"Open page","Открыть страницу снова":"Open page again","Открыть:":"Open:","Отмена":"Cancel","Отправь код другу. Он вставит его на вкладке «Сеть» и нажмёт «Подключиться».":"Send the code to a friend. He will paste it into the Network tab and click Connect.","Отпусти .jar-файлы, чтобы добавить моды":"Release .jar files to add mods","Отпусти .mrpack или .zip, чтобы импортировать сборку":"Drop .mrpack or .zip to import the assembly","Ошибка":"Error","Ошибки":"Errors","Память":"Memory","Память по умолчанию, МБ":"Default memory, MB","Память, МБ":"Memory, MB","Папка":"Folder","Папка данных":"Data folder","Папка игры":"Game folder","Папка сохранений":"Save folder","Папка экспорта":"Export folder","Пароль":"Password","Парящие сердечки и розовое свечение":"Floating hearts and pink glow","Перезапускаю лаунчер…":"I restart the launcher...","Перетащи сюда .jar-файлы или найди моды на вкладке «Добавить».":"Drag and drop .jar files here or find mods in the Add tab.","Плащ":"Cloak","Плащ надет":"Cloak is on","Плащ снят":"Cloak removed","По времени игры":"By game time","По датам":"By dates","По загрузкам":"By downloads","По имени":"By name","По релевантности":"By relevance","Повторить":"Repeat","Подготовка…":"Preparation…","Поддержать":"Support","Поддержать на Boosty":"Support on Boosty","Поддержать проект":"Support the project","Поддержать проект на Boosty":"Support the project on Boosty","Подключаюсь…":"Connecting...","Подключиться":"Connect","Подключиться к другу":"Connect with a friend","Подтвердить":"Confirm","Подходящих версий нет":"There are no suitable versions","Поиск по сборкам":"Search by assemblies","Пока нет скриншотов":"No screenshots yet","Пока ничего нет":"There's nothing yet","Пока пусто":"Empty for now","Показаны версии для":"Versions shown for","Показывать снапшоты":"Show snapshots","Полуреалистичные":"Semi-realistic","Получить ключ":"Get the key","Попробовать снова":"Try again","Попробуй другой запрос или сбрось фильтры.":"Try another request or reset your filters.","Попробуй другой запрос или смени фильтр.":"Try another query or change the filter.","Попыток войти без открытого мира:":"Attempts to enter without an open world:","Порт вручную":"Port manually","Последний запуск":"Last run","Последняя (рекомендуется)":"Latest (recommended)","Предыдущая страница":"Previous page","Предыдущий":"Previous","Приключения":"Adventures","Применить":"Apply","Проверить обновления":"Check for updates","Проверка ещё не выполнялась.":"The check has not yet been performed.","Проверяю…":"I'm checking...","Продолжить":"Continue","Проклятое":"Damn","Пустая картинка":"Blank picture","Путь к Java":"Path to Java","Раздел со скинами ещё готовится. Когда он появится, это будет в обновлении лаунчера.":"The section with skins is still being prepared. When it appears it will be in a launcher update.","Разделы настроек":"Settings sections","Разное":"Miscellaneous","Реализм":"Realism","Реалистичные":"Realistic","Редстоун":"Redstone","Резервная копия":"Backup","Релиз":"Release","Ресурспаки":"Resourcepacks","Розово-фиолетовый закат, сетка и закатное солнце":"Pink purple sunset, mesh and setting sun","Руки":"Hands","Русский":"Russian","Сакура":"Sakura","Сборка":"Assembly","Сборка «":"Assembly \"","Сборка не найдена":"Assembly not found","Сборка удалена":"Assembly deleted","Сборка установлена, но её картинку скачать не удалось.":"The assembly is installed, but its image could not be downloaded.","Сборки":"Assemblies","Сбросить":"Reset","Сбросить (":"Reset (","Сбросить на стандартные":"Reset to default","Сбросить на стандартный":"Reset to standard","Сбросить скин?":"Reset skin?","Сведения":"Intelligence","Светлая":"Light","Свои цвета":"Your colors","Свой ключ API CurseForge":"Your CurseForge API key","Своя картинка":"Your own picture","Своя картинка загружена":"Your image has been uploaded","Своя картинка обрежется до квадрата":"Your image will be cropped to a square","Связываюсь с Microsoft…":"Contacting Microsoft...","Связь потеряна":"Lost connection","Сделать копию":"Make a copy","Сезоны и праздники":"Seasons and holidays","Сейчас надет скин с":"Currently wearing skin with","Сейчас надет стандартный скин":"Currently wearing the standard skin","Сейчас:":"Now:","Сервер версий не ответил. Проверь интернет и попробуй снова.":"The version server did not respond. Check the internet and try again.","Сервер:":"Server:","Серые объёмные кнопки, бирюзовый рабочий стол":"Gray volumetric buttons, turquoise desktop","Сеть":"Net","Синие заголовки, бежевые окна, зелёная кнопка «Пуск»":"Blue headers, beige windows, green start button","Скачать на сайте":"Download on the website","Скачиваю…":"Downloading...","Скин":"Skin","Скин «":"Skin \"","Скин аккаунта Ely.by меняется на сайте ely.by.":"The Ely.by account skin changes on the ely.by website.","Скин добавится в твою библиотеку, потом его можно надеть.":"The skin will be added to your library, then you can equip it.","Скин добавлен в библиотеку":"Skin added to library","Скин игрока":"Player skin","Скин лицензионного аккаунта хранится у Mojang, поэтому его можно менять только после входа через Microsoft.":"The licensed account skin is stored by Mojang, so it can only be changed after logging in through Microsoft.","Скин сброшен":"Skin reset","Скин сохранён в библиотеку":"Skin saved to library","Скин удалён из библиотеки":"Skin removed from library","Скины":"Skins","Скины Ely.by":"Skins Ely.by","Скопировано":"Copied","Скопировать код":"Copy code","Скоро":"Soon","Скриншот скопирован":"Screenshot copied","Скриншот удалён":"Screenshot deleted","Скриншоты":"Screenshots","Сланец":"Slate","Следить":"Track","Следующая страница":"Next page","Следующий":"Next","Сложные":"Complex","Смена скина прямо из лаунчера":"Change skin directly from the launcher","Снаряжение":"Equipment","Сначала войди через Microsoft":"Login with Microsoft first","Сначала создай сборку, в которую поставить это.":"First, create an assembly to put this in.","Сначала укажи версию Minecraft":"First specify your Minecraft version","Снег, гирлянда сверху и золотые искры":"Snow, garland on top and golden sparks","Снимки":"Pictures","Совместимость":"Compatibility","Современные":"Modern","Современный тёмный вид ATL Launcher":"Modern dark look of ATL Launcher","Создай первую или импортируй готовую с Modrinth.":"Create your first one or import one from Modrinth.","Создан:":"Created by:","Создать":"Create","Создать комнату":"Create a room","Создать копию":"Create a copy","Создать сборку":"Create assembly","Создаю комнату…":"I'm creating a room...","Создаю сборку «":"I am creating an assembly \"","Сортировка":"Sorting","Сохранено":"Saved","Сохранено:":"Saved:","Сохранить":"Save","Сохранить в библиотеку":"Save to library","Социальное":"Social","Средневековье":"Middle Ages","Ссылки":"Links","Ставлю…":"I bet...","Стандартный":"Standard","Старая бумага, засечки и чёрная печать":"Old paper, serifs and black stamp","Стеклянные панели с размытием, голубое небо":"Glass panels with blur, blue sky","Стиль оформления":"Design style","Стимпанк":"Steampunk","Структуры":"Structures","Твики":"Tweaks","Твоя комната открыта":"Your room is open","Теги":"Tags","Текст":"Text","Текущий скин":"Current skin","Тематические":"Thematic","Терминал":"Terminal","Тетрадь":"Notebook","Тетрадь в клетку, синяя ручка и маркер":"Checked notebook, blue pen and marker","Технологии":"Technologies","Тихий снегопад и ледяные блики по углам":"Quiet snowfall and icy glare in the corners","Только если она включена":"Only if it's enabled","Только что":"Just now","Тонкие (Alex)":"Thin (Alex)","Тонкие руки":"Thin hands","Транспорт":"Transport","Туман, искры и летучие мыши":"Fog, sparks and bats","Ты в комнате":"You're in the room","Ты хост: друзья зайдут в твой мир. Нужен интернет.":"You are the host: friends will come into your world. Internet required.","У проекта нет описания.":"The project has no description.","У сборки не выбран загрузчик, поэтому моды установить нельзя. Выбери Fabric, Quilt, Forge или NeoForge на вкладке «Настройки». Ресурспаки и шейдеры ставятся и так.":"The assembly does not have a bootloader selected, so mods cannot be installed. Select Fabric, Quilt, Forge or NeoForge from the Settings tab. Resource packs and shaders are installed the same way.","У тебя последняя версия":"Do you have the latest version?","У тебя последняя версия.":"You have the latest version.","У тебя эта версия":"You have this version","УДАЛИТЬ":"DELETE","Убрать аккаунт":"Remove account","Убрать тег":"Remove tag","Удалено папок:":"Deleted folders:","Удалить":"Delete","Удалить все данные?":"Delete all data?","Удалить все данные…":"Delete all data...","Удалить всё":"Delete everything","Удалить мир":"Delete world","Удалить мир?":"Delete world?","Удалить мод?":"Delete the mod?","Удалить сборку":"Delete assembly","Удалить сборку?":"Delete the assembly?","Удалить скриншот?":"Delete screenshot?","Удаляет все папки лаунчера: сборки, миры, моды, скриншоты, скачанную Java и кэш. Настройки и аккаунты остаются. Это нельзя отменить.":"Deletes all launcher folders: assemblies, worlds, mods, screenshots, downloaded Java and cache. Settings and accounts remain. This cannot be undone.","Удаляю…":"I'm deleting...","Упаковываю…":"Packing...","Управление":"Control","Установить":"Install","Установить «":"Install \"","Установить…":"Install…","Установка берёт последнюю подходящую версию.":"The installation takes the latest suitable version.","Установлена:":"Installed:","Установлено":"Installed","Установлено:":"Installed:","Утилиты":"Utilities","Файл logs/latest.log с прошлого запуска":"Logs/latest.log file from last run","Фермерство":"Farming","Фильтр по названию":"Filter by title","Фон":"Background","Фэнтези":"Fantasy","Хранение":"Storage","Хэллоуин":"Halloween","Цвет главной кнопки":"Main button color","Цвет надписей":"Lettering color","Цвета сброшены":"Colors are reset","Цветовые темы":"Color themes","Четыре оттенка зелёного, как на экране старой консоли":"Four shades of green, like the screen of an old console","Что нового в ATL Launcher: изменения в каждой версии":"What's new in ATL Launcher: changes in each version","Чтобы играть,":"To play","Шейдеры":"Shaders","Шрифты":"Fonts","Щелчки кнопок, сигналы об успехе и ошибке. У каждого стиля свои звуки: в Windows XP, Windows 98, терминале, Майнкрафте и Aero они подстраиваются под стиль.":"Button clicks, success and error signals. Each style has its own sounds: in Windows XP, Windows 98, Terminal, Minecraft and Aero they adapt to the style.","Экономика":"Economy","Экспорт в .zip":"Export to .zip","Экспортировано:":"Exported:","Экспортировать":"Export","Язык":"Language","Язык интерфейса":"Interface language","августа":"August","апреля":"April","большими буквами:":"in capital letters:","все сборки, миры, моды, скриншоты":"all builds, worlds, mods, screenshots","декабря":"December","день":"day","для":"For","дней":"days","дня":"day","добавь аккаунт":"add an account","есть обновление":"there is an update","зависимостей":"dependencies","зависимости":"dependencies","зависимость":"addiction","и ещё":"and more","июля":"July","июня":"June","картинка":"picture","марта":"Martha","мая":"May","меньше минуты":"less than a minute","мин":"min","мин назад":"min ago","мир":"world","мира":"peace","миров":"worlds","млн":"million","мод не скачан":"mod not downloaded","мода не скачано":"fashion not downloaded","модов не скачано":"no mods downloaded","назад":"back","например, -XX:+UseG1GC":"for example -XX:+UseG1GC","не нужен":"not needed","нет":"No","нет версий":"no versions","ноября":"November","нужен":"needed","обычными":"ordinary","октября":"October","по желанию":"optional","подписчиков":"subscribers","руками":"hands","сборка":"assembly","сборки":"assemblies","сборок":"assemblies","сентября":"September","скачиваний":"downloads","скоро":"soon","скриншот":"screenshot","скриншота":"screenshot","скриншотов":"screenshots","тонкими":"thin","тыс.":"thousand","февраля":"February","ч назад":"hours ago","января":"January","— нужен загрузчик":"- need a bootloader"};
+const loc = text => S.theme?.lang === "en" ? (STATIC_TRANSLATIONS[text] || text) : text;
+const KEEP_KEYS = ['lang', 'event', 'sound', 'news_seen', 'br_limit'];
 const fxKeep = () => { const t = S.theme || {}, o = {}; KEEP_KEYS.forEach(k => { if (t[k]) o[k] = t[k]; }); return o; };
 const saveThemeSoon = debounce(() => {
   api('settings.set', { theme: S.theme || {} }).then(d => { S.st.settings = d.settings; }).catch(e => toast(e.message, 'error'));
 }, 400);
-function setTheme(t, save = true) { S.theme = t; applyTheme(t); if (save) saveThemeSoon(); }
+function setTheme(t, save = true) { S.theme = t; document.documentElement.lang = t.lang || 'ru'; applyTheme(t); if (save) saveThemeSoon(); }
 
 /* ====================== настройки ====================== */
 const SET_TABS = [['game', 'Игра', 'sliders'], ['accounts', 'Аккаунты и сервисы', 'globe'], ['look', 'Внешний вид', 'shirt'], ['data', 'Данные', 'folder'], ['about', 'Обновления', 'refresh']];
@@ -1643,56 +1589,39 @@ function settingsHTML() {
   const f = (id, label, val, hint = '', type = 'text', ph = '') => `<label class="fld"><span>${label}</span><input type="${type}" id="${id}" value="${esc(val)}" placeholder="${esc(ph)}">${hint ? `<small>${hint}</small>` : ''}</label>`;
   let body = '';
   if (tab === 'game') {
-    body = `<section class="panel"><h2 class="sec">Игра</h2>${f('st-ram', 'Память по умолчанию, МБ', s.ram_mb, 'Можно переопределить в настройках каждой сборки.', 'number')}
-      ${f('st-java', 'Путь к Java', s.java_path, 'Оставь пустым — лаунчер сам скачает нужную Java.', 'text', 'Автоматически')}</section>`;
+    body = `<section class="panel"><h2 class="sec">${tr('Язык','Language')}</h2><label class="fld"><span>${tr('Язык интерфейса','Interface language')}</span><select id="launcher-language"><option value="ru" ${(S.theme?.lang || 'ru') === 'ru' ? 'selected' : ''}${tr(">Русский</option><option value=\"en\" ",">Russian</option><option value=\"en\" ")}${S.theme?.lang === 'en' ? 'selected' : ''}>English</option></select></label></section><section class="panel"><h2 class="sec">${tr('Игра','Game')}</h2>${f('st-ram', tr("Память по умолчанию, МБ","Default memory, MB"), s.ram_mb, tr("Можно переопределить в настройках каждой сборки.","Can be overridden in the settings of each build."), 'number')}
+      ${f('st-java', tr("Путь к Java","Path to Java"), s.java_path, tr("Оставь пустым — лаунчер сам скачает нужную Java.","Leave it empty - the launcher will download the required Java itself."), 'text', tr("Автоматически","Automatically"))}</section>`;
   } else if (tab === 'accounts') {
-    body = `<section class="panel"><h2 class="sec">CurseForge</h2>${f('st-cf', 'Свой ключ API CurseForge', s.cf_api_key || '', 'Необязательно. Если ключ уже встроен в лаунчер, оставь поле пустым. Свой бесплатный ключ: console.curseforge.com → API keys.', 'text')}</section>`;
+    body = `<section class="panel"><h2 class="sec">CurseForge</h2>${f('st-cf', tr("Свой ключ API CurseForge","Your CurseForge API key"), s.cf_api_key || '', tr("Необязательно. Если ключ уже встроен в лаунчер, оставь поле пустым. Свой бесплатный ключ: console.curseforge.com → API keys.","Optional. If the key is already built into the launcher, leave the field blank. Your free key: console.curseforge.com → API keys."), 'text')}</section>`;
   } else if (tab === 'look') {
     const t = S.theme || {}, c = themeBase(t);
     const row = (key, label, hint) => `<div class="color-row"><div><b>${label}</b><small>${hint}</small></div><input type="color" id="th-${key}" value="${esc(c[key] || (key === 'text' ? (lumOf(c.bg) > .45 ? '#1b1e2b' : '#e9eaf2') : '#000000'))}" aria-label="${label}"></div>`;
-    const stTile = ([id, p]) => `<button class="preset ${(t.style || '') === id && !t.preset && !t.accent && !t.play && !t.bg && !t.text ? 'on' : ''}" data-act="theme-style" data-id="${id}" title="${esc(p.desc)}"><div class="pv" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.play}"></i></div><span>${esc(p.name)}</span></button>`;
-    const tile = ([id, p]) => `<button class="preset ${!t.style && t.preset === id && !t.accent && !t.play && !t.bg && !t.text ? 'on' : ''}" data-act="theme-preset" data-id="${id}"><div class="pv" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.play}"></i></div><span>${p.emoji ? p.emoji + ' ' : ''}${esc(p.name)}</span></button>`;
-        body = `<section class="panel"><h2 class="sec">Звуки</h2>
-        <div class="color-row"><div><b>Звуки интерфейса</b><small>Щелчки кнопок, сигналы об успехе и ошибке. У каждого стиля свои звуки: в Windows XP, Windows 98, терминале, Майнкрафте и Aero они подстраиваются под стиль.</small></div><label class="sw"><input type="checkbox" data-act="sound-toggle" ${(S.theme || {}).sound === 'off' ? '' : 'checked'}><i></i></label></div></section>
-      <section class="panel"><h2 class="sec">Стиль оформления</h2><div class="presets">${Object.entries(STYLES).map(stTile).join('')}</div>
-        <p class="hint" style="margin-top:10px">${esc((STYLES[t.style || ''] || STYLES['']).desc)}. Стиль меняет не только цвета, но и шрифты, кнопки и рамки. Стиль нельзя сочетать с сезоном или праздником: сначала выключи эффект.</p></section>
-      <section class="panel"><h2 class="sec">Цветовые темы</h2><div class="presets">${Object.entries(THEMES).map(tile).join('')}</div></section>
-      <section class="panel"><h2 class="sec">Сезоны и праздники</h2>
-        <div class="colors">${[['', '🚫', 'Без эффектов', 'Обычный вид'], ['auto', '📅', 'По датам', 'Сейчас: ' + (EVENTS[currentHoliday() || currentSeason()].name) + '. Праздник включается сам, в остальное время действует текущий сезон.'], ...Object.entries(EVENTS).map(([id, e]) => [id, e.emoji, e.name, e.desc])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${(t.event || '') === id ? 'checked' : ''}></label>`).join('')}</div>
-        <p class="hint" style="margin-top:10px">Лёгкие фоновые эффекты для стандартного стиля: нельзя сочетать со стилем: сначала выбери «Стандартный» стиль. Они не мешают кликам и останавливаются, когда окно свёрнуто. Если включено «Уменьшение движения» в Windows, показывается неподвижный кадр.</p></section>
-      <section class="panel"><h2 class="sec">Свои цвета</h2><div class="colors">
-        ${row('accent', 'Основной цвет', 'Кнопки, выделение, значки')}
-        ${row('play', 'Кнопка «Играть»', 'Цвет главной кнопки')}
-        ${row('bg', 'Фон', 'Остальные оттенки подбираются сами')}
-        ${row('text', 'Текст', 'Цвет надписей')}</div>
-        <div style="margin-top:16px"><button class="btn sm" data-act="theme-reset">Сбросить на стандартные</button></div>
-        <p class="hint" style="margin-top:10px">Изменения применяются сразу и запоминаются.</p></section>`;
+    const stTile = ([id, p]) => `<button class="preset ${(t.style || '') === id && !t.preset && !t.accent && !t.play && !t.bg && !t.text ? 'on' : ''}" data-act="theme-style" data-id="${id}" title="${esc(loc(p.desc))}"><div class="pv" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.play}"></i></div><span>${esc(loc(p.name))}</span></button>`;
+    const tile = ([id, p]) => `<button class="preset ${!t.style && t.preset === id && !t.accent && !t.play && !t.bg && !t.text ? 'on' : ''}" data-act="theme-preset" data-id="${id}"><div class="pv" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.play}"></i></div><span>${p.emoji ? p.emoji + ' ' : ''}${esc(loc(p.name))}</span></button>`;
+        body = `${tr("<section class=\"panel\"><h2 class=\"sec\">Звуки</h2>\n        <div class=\"color-row\"><div><b>Звуки интерфейса</b><small>Щелчки кнопок, сигналы об успехе и ошибке. У каждого стиля свои звуки: в Windows XP, Windows 98, терминале, Майнкрафте и Aero они подстраиваются под стиль.</small></div><label class=\"sw\"><input type=\"checkbox\" data-act=\"sound-toggle\" ","<section class=\"panel\"><h2 class=\"sec\">Sounds</h2>\n        <div class=\"color-row\"><div><b>Interface sounds</b><small>Button clicks, success and error signals. Each style has its own sounds: in Windows XP, Windows 98, Terminal, Minecraft and Aero they adapt to the style.</small></div><label class=\"sw\"><input type=\"checkbox\" data-act=\"sound-toggle\" ")}${(S.theme || {}).sound === 'off' ? '' : 'checked'}${tr("><i></i></label></div></section>\n      <section class=\"panel\"><h2 class=\"sec\">Стиль оформления</h2><div class=\"presets\">","><i></i></label></div></section>\n      <section class=\"panel\"><h2 class=\"sec\">Design style</h2><div class=\"presets\">")}${Object.entries(STYLES).map(stTile).join('')}</div>
+        <p class="hint" style="margin-top:10px">${esc(loc((STYLES[t.style || ''] || STYLES['']).desc))}${tr(". Стиль меняет не только цвета, но и шрифты, кнопки и рамки. Стиль нельзя сочетать с сезоном или праздником: сначала выключи эффект.</p></section>\n      <section class=\"panel\"><h2 class=\"sec\">Цветовые темы</h2><div class=\"presets\">",". The style changes not only the colors, but also the fonts, buttons and frames. The style cannot be combined with the season or holiday: first turn off the effect.</p></section>\n      <section class=\"panel\"><h2 class=\"sec\">Color themes</h2><div class=\"presets\">")}${Object.entries(THEMES).map(tile).join('')}${tr("</div></section>\n      <section class=\"panel\"><h2 class=\"sec\">Сезоны и праздники</h2>\n        <div class=\"colors\">","</div></section>\n      <section class=\"panel\"><h2 class=\"sec\">Seasons and holidays</h2>\n        <div class=\"colors\">")}${[['', '🚫', tr("Без эффектов","No effects"), tr("Обычный вид","Normal view")], ['auto', '📅', tr("По датам","By dates"), 'Сейчас: ' + loc(EVENTS[currentHoliday() || currentSeason()].name) + '. Праздник включается сам, в остальное время действует текущий сезон.'], ...Object.entries(EVENTS).map(([id, e]) => [id, e.emoji, loc(e.name), loc(e.desc)])].map(([id, em, name, desc]) => `<label class="color-row" style="cursor:pointer"><div><b>${em} ${esc(name)}</b><small>${esc(desc)}</small></div><input type="radio" name="th-event" id="th-event-${id || 'off'}" ${(t.event || '') === id ? 'checked' : ''}></label>`).join('')}${tr("</div>\n        <p class=\"hint\" style=\"margin-top:10px\">Лёгкие фоновые эффекты для стандартного стиля: нельзя сочетать со стилем: сначала выбери «Стандартный» стиль. Они не мешают кликам и останавливаются, когда окно свёрнуто. Если включено «Уменьшение движения» в Windows, показывается неподвижный кадр.</p></section>\n      <section class=\"panel\"><h2 class=\"sec\">Свои цвета</h2><div class=\"colors\">\n        ","</div>\n        <p class=\"hint\" style=\"margin-top:10px\">Light background effects for the standard style: cannot be combined with the style: first select the “Standard” style. They do not interfere with clicks and stop when the window is minimized. When Reduce Motion is enabled in Windows, a still frame is shown.</p></section>\n      <section class=\"panel\"><h2 class=\"sec\">Your colors</h2><div class=\"colors\">\n        ")}${row('accent', tr("Основной цвет","Main color"), tr("Кнопки, выделение, значки","Buttons, highlighting, icons"))}
+        ${row('play', tr("Кнопка «Играть»","Play button"), tr("Цвет главной кнопки","Main button color"))}
+        ${row('bg', tr("Фон","Background"), tr("Остальные оттенки подбираются сами","The remaining shades are selected independently"))}
+        ${row('text', tr("Текст","Text"), tr("Цвет надписей","Lettering color"))}${tr("</div>\n        <div style=\"margin-top:16px\"><button class=\"btn sm\" data-act=\"theme-reset\">Сбросить на стандартные</button></div>\n        <p class=\"hint\" style=\"margin-top:10px\">Изменения применяются сразу и запоминаются.</p></section>","</div>\n        <div style=\"margin-top:16px\"><button class=\"btn sm\" data-act=\"theme-reset\">Reset to default</button></div>\n        <p class=\"hint\" style=\"margin-top:10px\">Changes are applied immediately and remembered.</p></section>")}`;
   } else if (tab === 'about') {
     const u = S.upd || {};
-    body = `<section class="panel support-panel"><h2 class="sec">Поддержать проект</h2><p class="hint">ATL Launcher делается в свободное время. Если лаунчер пригодился, можно поддержать его на Boosty.</p>
-      <div style="margin-top:14px"><button class="btn primary" data-act="open-url" data-url="https://boosty.to/kingo0offf">${ic('heart', 15)} Поддержать на Boosty</button></div></section>
-      <section class="panel"><h2 class="sec">Версия</h2><p>Установлена: <b>${esc(S.st.version)}</b></p>
-      <p class="hint" style="margin-top:6px">${u.error ? esc(u.error) : u.available ? 'Доступна новая версия: <b>' + esc(u.latest) + '</b>' : u.checked ? 'У тебя последняя версия.' : 'Проверка ещё не выполнялась.'}</p>
+    body = `${tr("<section class=\"panel support-panel\"><h2 class=\"sec\">Поддержать проект</h2><p class=\"hint\">ATL Launcher делается в свободное время. Если лаунчер пригодился, можно поддержать его на Boosty.</p>\n      <div style=\"margin-top:14px\"><button class=\"btn primary\" data-act=\"open-url\" data-url=\"https://boosty.to/kingo0offf\">","<section class=\"panel support-panel\"><h2 class=\"sec\">Support the project</h2><p class=\"hint\">ATL Launcher is made in my free time. If the launcher is useful, you can support it on Boosty.</p>\n      <div style=\"margin-top:14px\"><button class=\"btn primary\" data-act=\"open-url\" data-url=\"https://boosty.to/kingo0offf\">")}${ic('heart', 15)}${tr(" Поддержать на Boosty</button></div></section>\n      <section class=\"panel\"><h2 class=\"sec\">Версия</h2><p>Установлена: <b>"," Support on Boosty</button></div></section>\n      <section class=\"panel\"><h2 class=\"sec\">Version</h2><p>Installed: <b>")}${esc(S.st.version)}</b></p>
+      <p class="hint" style="margin-top:6px">${u.error ? esc(u.error) : u.available ? 'Доступна новая версия: <b>' + esc(u.latest) + '</b>' : u.checked ? tr("У тебя последняя версия.","You have the latest version.") : tr("Проверка ещё не выполнялась.","The check has not yet been performed.")}</p>
       ${u.available && u.notes ? `<p class="hint" style="margin-top:8px;white-space:pre-wrap">${esc(u.notes)}</p>` : ''}
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-        <button class="btn" data-act="update-check" ${u.busy ? 'disabled' : ''}>${ic('refresh', 15)} Проверить обновления</button>
-        ${u.available ? `<button class="btn primary" data-act="update-install" ${u.busy ? 'disabled' : ''}>${u.busy === 'install' ? 'Скачиваю…' : 'Обновить и перезапустить'}</button>` : ''}</div></section>`;
+        <button class="btn" data-act="update-check" ${u.busy ? 'disabled' : ''}>${ic('refresh', 15)}${tr(" Проверить обновления</button>\n        "," Check for updates</button>\n        ")}${u.available ? `<button class="btn primary" data-act="update-install" ${u.busy ? 'disabled' : ''}>${u.busy === 'install' ? tr("Скачиваю…","Downloading...") : tr("Обновить и перезапустить","Update and restart")}</button>` : ''}</div></section>`;
   } else {
-    body = `<section class="panel"><h2 class="sec">Данные</h2><p class="hint" style="margin-bottom:12px;overflow-wrap:anywhere">${esc(S.st.data_dir)}</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-act="open-app" data-what="data">${ic('folder', 15)} Папка данных</button><button class="btn sm" data-act="open-app" data-what="exports">${ic('folder', 15)} Папка экспорта</button></div></section>
-      <section class="panel wipe-zone"><h2 class="sec">Опасная зона</h2>
-        <p class="hint">Удаляет все папки лаунчера: сборки, миры, моды, скриншоты, скачанную Java и кэш. Настройки и аккаунты остаются. Это нельзя отменить.</p>
-        <div style="margin-top:12px"><button class="btn danger" data-act="wipe-data">${ic('trash', 15)} Удалить все данные…</button></div></section>`;
+    body = `${tr("<section class=\"panel\"><h2 class=\"sec\">Данные</h2><p class=\"hint\" style=\"margin-bottom:12px;overflow-wrap:anywhere\">","<section class=\"panel\"><h2 class=\"sec\">Data</h2><p class=\"hint\" style=\"margin-bottom:12px;overflow-wrap:anywhere\">")}${esc(S.st.data_dir)}</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" data-act="open-app" data-what="data">${ic('folder', 15)}${tr(" Папка данных</button><button class=\"btn sm\" data-act=\"open-app\" data-what=\"exports\">"," Data folder</button><button class=\"btn sm\" data-act=\"open-app\" data-what=\"exports\">")}${ic('folder', 15)}${tr(" Папка экспорта</button></div></section>\n      <section class=\"panel wipe-zone\"><h2 class=\"sec\">Опасная зона</h2>\n        <p class=\"hint\">Удаляет все папки лаунчера: сборки, миры, моды, скриншоты, скачанную Java и кэш. Настройки и аккаунты остаются. Это нельзя отменить.</p>\n        <div style=\"margin-top:12px\"><button class=\"btn danger\" data-act=\"wipe-data\">"," Export folder</button></div></section>\n      <section class=\"panel wipe-zone\"><h2 class=\"sec\">Danger zone</h2>\n        <p class=\"hint\">Deletes all launcher folders: assemblies, worlds, mods, screenshots, downloaded Java and cache. Settings and accounts remain. This cannot be undone.</p>\n        <div style=\"margin-top:12px\"><button class=\"btn danger\" data-act=\"wipe-data\">")}${ic('trash', 15)}${tr(" Удалить все данные…</button></div></section>"," Delete all data...</button></div></section>")}`;
   }
   const saves = tab === 'game' || tab === 'accounts';
-  return `<div class="page"><div class="page-head"><div><h1>Настройки</h1><p class="sub">Версия ${esc(S.st.version)}</p></div><div class="head-actions">${saves ? '<button class="btn primary" data-act="save-app-settings">Сохранить</button>' : ''}</div></div>
-    <div class="set-wrap"><nav class="set-nav" aria-label="Разделы настроек">${SET_TABS.map(([id, label, icon]) => `<button class="${tab === id ? 'on' : ''}" data-act="set-tab" data-tab="${id}">${ic(icon, 18)}${label}${id === 'about' && S.upd && S.upd.available ? '<i class="tab-dot" title="Есть обновление"></i>' : ''}</button>`).join('')}</nav>
+  return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Настройки</h1><p class=\"sub\">Версия ","<div class=\"page\"><div class=\"page-head\"><div><h1>Settings</h1><p class=\"sub\">Version ")}${esc(S.st.version)}</p></div><div class="head-actions">${saves ? tr("<button class=\"btn primary\" data-act=\"save-app-settings\">Сохранить</button>","<button class=\"btn primary\" data-act=\"save-app-settings\">Save</button>") : ''}${tr("</div></div>\n    <div class=\"set-wrap\"><nav class=\"set-nav\" aria-label=\"Разделы настроек\">","</div></div>\n    <div class=\"set-wrap\"><nav class=\"set-nav\" aria-label=\"Settings sections\">")}${SET_TABS.map(([id, label, icon]) => `<button class="${tab === id ? 'on' : ''}" data-act="set-tab" data-tab="${id}">${ic(icon, 18)}${loc(label)}${id === 'about' && S.upd && S.upd.available ? tr("<i class=\"tab-dot\" title=\"Есть обновление\"></i>","<i class=\"tab-dot\" title=\"There is an update\"></i>") : ''}</button>`).join('')}</nav>
     <div class="set-body">${body}</div></div></div>`;
 }
 
 /* ====================== сеть: комнаты ====================== */
 function networkHTML() {
-  return `<div class="page"><div class="page-head"><div><h1>Сеть</h1><p class="sub">Играйте вместе по сети без настройки роутера и без VPN</p></div></div><div id="net-box" class="form-narrow" style="display:grid;gap:18px"><span class="spin"></span></div></div>`;
+  return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Сеть</h1><p class=\"sub\">Играйте вместе по сети без настройки роутера и без VPN</p></div></div><div id=\"net-box\" class=\"form-narrow\" style=\"display:grid;gap:18px\"><span class=\"spin\"></span></div></div>","<div class=\"page\"><div class=\"page-head\"><div><h1>Net</h1><p class=\"sub\">Play together online without setting up a router or VPN</p></div></div><div id=\"net-box\" class=\"form-narrow\" style=\"display:grid;gap:18px\"><span class=\"spin\"></span></div></div>")}`;
 }
 async function loadNetwork(st) {
   const box = $('#net-box'); if (!box) return;
@@ -1704,27 +1633,17 @@ async function loadNetwork(st) {
   const typing = document.activeElement && ['net-port', 'net-code'].includes(document.activeElement.id);
   if (st === undefined && (sig === S.netSig || typing)) { clearTimeout(S.netTimer); if (d.mode) S.netTimer = setTimeout(() => { if (route().name === 'network') loadNetwork(); }, 2500); return; }
   S.netSig = sig;
-  const how = `<p class="hint">Игра идёт напрямую между компьютерами (шифруется), а если не получается, через публичный сервер-посредник. Работает только для Minecraft. Все должны быть на одной и той же версии игры.</p>`;
+  const how = `${tr("<p class=\"hint\">Игра идёт напрямую между компьютерами (шифруется), а если не получается, через публичный сервер-посредник. Работает только для Minecraft. Все должны быть на одной и той же версии игры.</p>","<p class=\"hint\">The game runs directly between computers (encrypted), and if that doesn’t work, through a public intermediary server. Only works for Minecraft. Everyone must be on the same version of the game.</p>")}`;
   if (d.mode === 'host') {
     const wp = d.world_port;
-    box.innerHTML = `<section class="panel"><h2 class="sec">Твоя комната открыта</h2>
-      <p class="hint" style="margin-bottom:10px">Отправь код другу. Он вставит его на вкладке «Сеть» и нажмёт «Подключиться».</p>
-      <div class="code-box" style="font-size:15px;overflow-wrap:anywhere;user-select:all">${esc(d.code)}</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" data-act="copy-text" data-text="${esc(d.code)}">${ic('copy', 15)} Скопировать код</button><button class="btn" data-act="net-leave">Закрыть комнату</button></div>
-      <p style="margin-top:14px">Друзей подключено: <b>${d.peers}</b></p></section>
-      <section class="panel"><h2 class="sec">Мир для друзей</h2>
-      ${wp ? `<p>Найден открытый мир на порту <b>${wp}</b>. Друзья попадут в него.</p>` : `<p class="hint">Запусти игру, открой свой мир и в меню паузы нажми «Открыть для сети». Лаунчер сам найдёт порт. Если игра запущена не из лаунчера, впиши порт вручную.</p>`}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center"><input type="number" id="net-port" min="1024" max="65535" placeholder="Порт вручную" value="${d.manual_port || ''}" style="max-width:180px"><button class="btn sm" data-act="net-port">Применить</button></div>
-      ${d.refused ? `<p class="err-text" style="margin-top:10px">Попыток войти без открытого мира: ${d.refused}. Открой мир для сети.</p>` : ''}</section>${how}`;
+    box.innerHTML = `${tr("<section class=\"panel\"><h2 class=\"sec\">Твоя комната открыта</h2>\n      <p class=\"hint\" style=\"margin-bottom:10px\">Отправь код другу. Он вставит его на вкладке «Сеть» и нажмёт «Подключиться».</p>\n      <div class=\"code-box\" style=\"font-size:15px;overflow-wrap:anywhere;user-select:all\">","<section class=\"panel\"><h2 class=\"sec\">Your room is open</h2>\n      <p class=\"hint\" style=\"margin-bottom:10px\">Send the code to a friend. He will paste it into the Network tab and click Connect.</p>\n      <div class=\"code-box\" style=\"font-size:15px;overflow-wrap:anywhere;user-select:all\">")}${esc(d.code)}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" data-act="copy-text" data-text="${esc(d.code)}">${ic('copy', 15)}${tr(" Скопировать код</button><button class=\"btn\" data-act=\"net-leave\">Закрыть комнату</button></div>\n      <p style=\"margin-top:14px\">Друзей подключено: <b>"," Copy code</button><button class=\"btn\" data-act=\"net-leave\">Close the room</button></div>\n      <p style=\"margin-top:14px\">Friends connected: <b>")}${d.peers}${tr("</b></p></section>\n      <section class=\"panel\"><h2 class=\"sec\">Мир для друзей</h2>\n      ","</b></p></section>\n      <section class=\"panel\"><h2 class=\"sec\">A world for friends</h2>\n      ")}${wp ? `${tr("<p>Найден открытый мир на порту <b>","<p>Found an open world on the port <b>")}${wp}${tr("</b>. Друзья попадут в него.</p>","</b>. Friends will get into it.</p>")}` : `${tr("<p class=\"hint\">Запусти игру, открой свой мир и в меню паузы нажми «Открыть для сети». Лаунчер сам найдёт порт. Если игра запущена не из лаунчера, впиши порт вручную.</p>","<p class=\"hint\">Start the game, open your world and in the pause menu click “Open for the network”. The launcher will find the port itself. If the game is not launched from the launcher, enter the port manually.</p>")}`}${tr("\n      <div style=\"display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center\"><input type=\"number\" id=\"net-port\" min=\"1024\" max=\"65535\" placeholder=\"Порт вручную\" value=\"","\n      <div style=\"display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center\"><input type=\"number\" id=\"net-port\" min=\"1024\" max=\"65535\" placeholder=\"Port manually\" value=\"")}${d.manual_port || ''}${tr("\" style=\"max-width:180px\"><button class=\"btn sm\" data-act=\"net-port\">Применить</button></div>\n      ","\" style=\"max-width:180px\"><button class=\"btn sm\" data-act=\"net-port\">Apply</button></div>\n      ")}${d.refused ? `${tr("<p class=\"err-text\" style=\"margin-top:10px\">Попыток войти без открытого мира: ","<p class=\"err-text\" style=\"margin-top:10px\">Attempts to enter without an open world: ")}${d.refused}${tr(". Открой мир для сети.</p>",". Open up the world to the network.</p>")}` : ''}</section>${how}`;
   } else if (d.mode === 'guest') {
     const lost = d.status === 'lost';
-    box.innerHTML = `<section class="panel"><h2 class="sec">${lost ? 'Связь потеряна' : 'Ты в комнате'}</h2>
-      ${lost ? `<p class="err-text">${esc(d.error)}</p>` : `<p>Открой Minecraft: в «Сетевой игре» появится мир <b>«Комната друзей»</b>. Нажми на него и играй.</p>
-      <p class="hint" style="margin-top:10px">Если мир не появился, нажми «Прямое подключение» и введи адрес <b>localhost${d.listen_port === 25565 ? '' : ':' + d.listen_port}</b>.</p>`}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-act="net-leave">Выйти из комнаты</button></div></section>${how}`;
+    box.innerHTML = `<section class="panel"><h2 class="sec">${lost ? tr("Связь потеряна","Lost connection") : tr("Ты в комнате","You're in the room")}</h2>
+      ${lost ? `<p class="err-text">${esc(d.error)}</p>` : `${tr("<p>Открой Minecraft: в «Сетевой игре» появится мир <b>«Комната друзей»</b>. Нажми на него и играй.</p>\n      <p class=\"hint\" style=\"margin-top:10px\">Если мир не появился, нажми «Прямое подключение» и введи адрес <b>localhost","<p>Open Minecraft: a world will appear in Multiplayer <b>\"Friends' Room\"</b>. Click on it and play.</p>\n      <p class=\"hint\" style=\"margin-top:10px\">If the world does not appear, click “Direct connection” and enter the address <b>localhost")}${d.listen_port === 25565 ? '' : ':' + d.listen_port}</b>.</p>`}${tr("\n      <div style=\"display:flex;gap:10px;flex-wrap:wrap;margin-top:14px\"><button class=\"btn\" data-act=\"net-leave\">Выйти из комнаты</button></div></section>","\n      <div style=\"display:flex;gap:10px;flex-wrap:wrap;margin-top:14px\"><button class=\"btn\" data-act=\"net-leave\">Leave the room</button></div></section>")}${how}`;
   } else {
-    box.innerHTML = `<section class="panel"><h2 class="sec">Создать комнату</h2><p class="hint" style="margin-bottom:12px">Ты хост: друзья зайдут в твой мир. Нужен интернет.</p><button class="btn primary" data-act="net-host">${ic('plus', 16)} Создать комнату</button></section>
-      <section class="panel"><h2 class="sec">Подключиться к другу</h2><label class="fld"><span>Код комнаты</span><input type="text" id="net-code" placeholder="Вставь код от друга" autocomplete="off" spellcheck="false"></label><button class="btn primary" data-act="net-join">Подключиться</button></section>${how}`;
+    box.innerHTML = `${tr("<section class=\"panel\"><h2 class=\"sec\">Создать комнату</h2><p class=\"hint\" style=\"margin-bottom:12px\">Ты хост: друзья зайдут в твой мир. Нужен интернет.</p><button class=\"btn primary\" data-act=\"net-host\">","<section class=\"panel\"><h2 class=\"sec\">Create a room</h2><p class=\"hint\" style=\"margin-bottom:12px\">You are the host: friends will come into your world. Internet required.</p><button class=\"btn primary\" data-act=\"net-host\">")}${ic('plus', 16)}${tr(" Создать комнату</button></section>\n      <section class=\"panel\"><h2 class=\"sec\">Подключиться к другу</h2><label class=\"fld\"><span>Код комнаты</span><input type=\"text\" id=\"net-code\" placeholder=\"Вставь код от друга\" autocomplete=\"off\" spellcheck=\"false\"></label><button class=\"btn primary\" data-act=\"net-join\">Подключиться</button></section>"," Create a room</button></section>\n      <section class=\"panel\"><h2 class=\"sec\">Connect with a friend</h2><label class=\"fld\"><span>Room code</span><input type=\"text\" id=\"net-code\" placeholder=\"Paste a code from a friend\" autocomplete=\"off\" spellcheck=\"false\"></label><button class=\"btn primary\" data-act=\"net-join\">Connect</button></section>")}${how}`;
   }
   clearTimeout(S.netTimer);
   if (d.mode) S.netTimer = setTimeout(() => { if (route().name === 'network') loadNetwork(); }, 2500);
@@ -1739,27 +1658,25 @@ function acctMenu(anchor) {
   const pop = popAt(anchor, `${accs.map(a => `<div class="acct ${sel && a.uuid === sel.uuid ? 'sel' : ''}">${avatar(a, 'avatar-sm')}
       <button class="who" data-act="acct-select" data-uuid="${esc(a.uuid)}"><b>${esc(a.name)}</b><small>${a.type === 'ely' ? 'Ely.by' : 'Microsoft'}</small></button>
       ${sel && a.uuid === sel.uuid ? `<span class="tick">${ic('check', 16)}</span>` : ''}
-      <button class="btn ghost sq sm" data-act="acct-remove" data-uuid="${esc(a.uuid)}" data-type="${a.type}" title="Убрать аккаунт">${ic('x', 15)}</button></div>`).join('')}
-    ${accs.length ? '<hr>' : ''}<button class="item" data-act="ely-login">${ic('plus', 16)} Добавить Ely.by</button>`, { up: true });
+      <button class="btn ghost sq sm" data-act="acct-remove" data-uuid="${esc(a.uuid)}" data-type="${a.type}${tr("\" title=\"Убрать аккаунт\">","\" title=\"Remove account\">")}${ic('x', 15)}</button></div>`).join('')}
+    ${accs.length ? '<hr>' : ''}<button class="item" data-act="ms-login">${ic('plus', 16)}${tr(" Добавить Microsoft</button>"," Add Microsoft</button>")}`, { up: true });
   hydrateAvatars(pop);
 }
 function elyLogin() {
   closePop();
   modal({
-    title: 'Вход через Ely.by',
-    body: `<label class="fld"><span>Ник или e-mail</span><input type="text" id="ely-u" autocomplete="username"></label>
-      <label class="fld"><span>Пароль</span><input type="password" id="ely-p" autocomplete="current-password"></label>
-      <label class="fld"><span>Код двухфакторной защиты</span><input type="text" id="ely-t" inputmode="numeric" placeholder="Только если она включена"></label><p class="err-text" id="m-err"></p>`,
-    foot: '<button class="btn" data-act="modal-close">Отмена</button><button class="btn primary" id="ely-go">Войти</button>',
+    title: tr("Вход через Ely.by","Login via Ely.by"),
+    body: `${tr("<label class=\"fld\"><span>Ник или e-mail</span><input type=\"text\" id=\"ely-u\" autocomplete=\"username\"></label>\n      <label class=\"fld\"><span>Пароль</span><input type=\"password\" id=\"ely-p\" autocomplete=\"current-password\"></label>\n      <label class=\"fld\"><span>Код двухфакторной защиты</span><input type=\"text\" id=\"ely-t\" inputmode=\"numeric\" placeholder=\"Только если она включена\"></label><p class=\"err-text\" id=\"m-err\"></p>","<label class=\"fld\"><span>Nick or email</span><input type=\"text\" id=\"ely-u\" autocomplete=\"username\"></label>\n      <label class=\"fld\"><span>Password</span><input type=\"password\" id=\"ely-p\" autocomplete=\"current-password\"></label>\n      <label class=\"fld\"><span>Two-factor security code</span><input type=\"text\" id=\"ely-t\" inputmode=\"numeric\" placeholder=\"Only if it's enabled\"></label><p class=\"err-text\" id=\"m-err\"></p>")}`,
+    foot: tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"ely-go\">Войти</button>","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"ely-go\">Login</button>"),
     onMount: m => {
       const run = async () => {
         const b = $('#ely-go', m), err = $('#m-err', m);
         err.textContent = ''; b.disabled = true;
         try {
           const d = await api('accounts.ely_login', { username: $('#ely-u', m).value, password: $('#ely-p', m).value, totp: $('#ely-t', m).value });
-          await refresh(); closeModal(); render({ soft: true }); toast(`Добро пожаловать, ${d.name}!`, 'ok');
+          await refresh(); closeModal(); render({ soft: true }); toast(`${tr("Добро пожаловать, ","Welcome, ")}${d.name}!`, 'ok');
         } catch (e) {
-          err.textContent = e.message + (/two.?factor|2fa/i.test(e.message) ? ' Введи код из приложения-аутентификатора в нижнее поле.' : '');
+          err.textContent = e.message + (/two.?factor|2fa/i.test(e.message) ? tr(" Введи код из приложения-аутентификатора в нижнее поле."," Enter the code from the authenticator application in the lower field.") : '');
           b.disabled = false;
         }
       };
@@ -1772,27 +1689,24 @@ function msLogin(codeMode = false) {
   closePop();
   if (codeMode !== true) codeMode = false;
   modal({
-    title: 'Вход через Microsoft', body: '<div id="ms-body" style="text-align:center;padding:20px 0"><span class="spin"></span><p style="margin-top:10px">Связываюсь с Microsoft…</p></div>',
-    foot: '<button class="btn" data-act="ms-cancel">Отмена</button>',
+    title: tr("Вход через Microsoft","Login with Microsoft"), body: tr("<div id=\"ms-body\" style=\"text-align:center;padding:20px 0\"><span class=\"spin\"></span><p style=\"margin-top:10px\">Связываюсь с Microsoft…</p></div>","<div id=\"ms-body\" style=\"text-align:center;padding:20px 0\"><span class=\"spin\"></span><p style=\"margin-top:10px\">Contacting Microsoft...</p></div>"),
+    foot: tr("<button class=\"btn\" data-act=\"ms-cancel\">Отмена</button>","<button class=\"btn\" data-act=\"ms-cancel\">Cancel</button>"),
   });
   api('accounts.ms_start', { mode: codeMode ? 'code' : 'browser' }).then(d => {
     const body = $('#ms-body');
     if (!body) return;
     if (d.state === 'error') { body.innerHTML = `<p class="err-text">${esc(d.error)}</p>`; return; }
     if (codeMode) {
-      body.innerHTML = `<p>Открой страницу и введи этот код. Войди в аккаунт, на котором куплен Minecraft.</p><div class="code-box">${esc(d.code)}</div>
-        <div style="display:flex;gap:10px;justify-content:center"><button class="btn primary" data-act="open-url" data-url="${esc(d.url)}">${ic('link', 16)} Открыть страницу</button><button class="btn" data-act="copy-text" data-text="${esc(d.code)}">${ic('copy', 16)} Скопировать код</button></div>
-        <p class="hint" style="margin-top:14px" id="ms-state">Жду подтверждения…</p>`;
+      body.innerHTML = `${tr("<p>Открой страницу и введи этот код. Войди в аккаунт, на котором куплен Minecraft.</p><div class=\"code-box\">","<p>Open the page and enter this code. Log in to the account you used to purchase Minecraft.</p><div class=\"code-box\">")}${esc(d.code)}</div>
+        <div style="display:flex;gap:10px;justify-content:center"><button class="btn primary" data-act="open-url" data-url="${esc(d.url)}">${ic('link', 16)}${tr(" Открыть страницу</button><button class=\"btn\" data-act=\"copy-text\" data-text=\""," Open page</button><button class=\"btn\" data-act=\"copy-text\" data-text=\"")}${esc(d.code)}">${ic('copy', 16)}${tr(" Скопировать код</button></div>\n        <p class=\"hint\" style=\"margin-top:14px\" id=\"ms-state\">Жду подтверждения…</p>"," Copy code</button></div>\n        <p class=\"hint\" style=\"margin-top:14px\" id=\"ms-state\">I'm waiting for confirmation...</p>")}`;
     } else {
-      body.innerHTML = `<p>Открылась страница Microsoft. Войди там в аккаунт, на котором куплен Minecraft. Пароль вводится на сайте Microsoft, лаунчер его не видит.</p>
-        <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-act="open-url" data-url="${esc(d.url)}">${ic('link', 16)} Открыть страницу снова</button><button class="btn" data-act="ms-code">Войти по коду</button></div>
-        <p class="hint" style="margin-top:14px" id="ms-state">Жду, пока ты войдёшь в браузере…</p>`;
+      body.innerHTML = `${tr("<p>Открылась страница Microsoft. Войди там в аккаунт, на котором куплен Minecraft. Пароль вводится на сайте Microsoft, лаунчер его не видит.</p>\n        <div style=\"display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap\"><button class=\"btn primary\" data-act=\"open-url\" data-url=\"","<p>The Microsoft page opened. Log in to the account you used to purchase Minecraft. The password is entered on the Microsoft website, the launcher does not see it.</p>\n        <div style=\"display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap\"><button class=\"btn primary\" data-act=\"open-url\" data-url=\"")}${esc(d.url)}">${ic('link', 16)}${tr(" Открыть страницу снова</button><button class=\"btn\" data-act=\"ms-code\">Войти по коду</button></div>\n        <p class=\"hint\" style=\"margin-top:14px\" id=\"ms-state\">Жду, пока ты войдёшь в браузере…</p>"," Open page again</button><button class=\"btn\" data-act=\"ms-code\">Login using code</button></div>\n        <p class=\"hint\" style=\"margin-top:14px\" id=\"ms-state\">I'm waiting for you to log in to your browser...</p>")}`;
     }
     api('app.open_url', { url: d.url }).catch(() => { });
     S.msPoll = setInterval(async () => {
       try {
         const s = await api('accounts.ms_status');
-        if (s.state === 'done') { await refresh(); closeModal(); render({ soft: true }); toast('Аккаунт Microsoft добавлен', 'ok'); }
+        if (s.state === 'done') { await refresh(); closeModal(); render({ soft: true }); toast(tr("Аккаунт Microsoft добавлен","Microsoft account added"), 'ok'); }
         else if (s.state === 'error') { clearInterval(S.msPoll); S.msPoll = null; const el = $('#ms-state'); if (el) { el.className = 'err-text'; el.textContent = s.error; } }
       } catch (e) { /* повторим */ }
     }, 2000);
@@ -1802,16 +1716,16 @@ function msLogin(codeMode = false) {
 /* ====================== экспорт ====================== */
 function openExport(key) {
   modal({
-    title: 'Экспорт в .zip',
-    body: `<p class="hint" style="margin-bottom:12px">Архив можно отправить другу — он импортирует его в своём лаунчере.</p><label class="chk" style="margin:0"><input type="checkbox" id="ex-w"> Включить миры (архив станет больше)</label><p class="err-text" id="m-err"></p>`,
-    foot: '<button class="btn" data-act="modal-close">Отмена</button><button class="btn primary" id="ex-go">Экспортировать</button>',
+    title: tr("Экспорт в .zip","Export to .zip"),
+    body: `${tr("<p class=\"hint\" style=\"margin-bottom:12px\">Архив можно отправить другу — он импортирует его в своём лаунчере.</p><label class=\"chk\" style=\"margin:0\"><input type=\"checkbox\" id=\"ex-w\"> Включить миры (архив станет больше)</label><p class=\"err-text\" id=\"m-err\"></p>","<p class=\"hint\" style=\"margin-bottom:12px\">You can send the archive to a friend - he will import it in his launcher.</p><label class=\"chk\" style=\"margin:0\"><input type=\"checkbox\" id=\"ex-w\"> Include worlds (the archive will become larger)</label><p class=\"err-text\" id=\"m-err\"></p>")}`,
+    foot: tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"ex-go\">Экспортировать</button>","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"ex-go\">Export</button>"),
     onMount: m => {
       $('#ex-go', m).onclick = async () => {
-        const b = $('#ex-go', m); b.disabled = true; b.innerHTML = '<span class="spin"></span> Упаковываю…';
+        const b = $('#ex-go', m); b.disabled = true; b.innerHTML = tr("<span class=\"spin\"></span> Упаковываю…","<span class=\"spin\"></span> Packing...");
         try {
           const r = await api('instances.export', { key, include_worlds: $('#ex-w', m).checked });
-          closeModal(); toast(`Экспортировано: ${r.path}`, 'ok'); api('app.open', { what: 'exports' }).catch(() => { });
-        } catch (e) { $('#m-err', m).textContent = e.message; b.disabled = false; b.textContent = 'Экспортировать'; }
+          closeModal(); toast(`${tr("Экспортировано: ","Exported: ")}${r.path}`, 'ok'); api('app.open', { what: 'exports' }).catch(() => { });
+        } catch (e) { $('#m-err', m).textContent = e.message; b.disabled = false; b.textContent = tr("Экспортировать","Export"); }
       };
     },
   });
@@ -1833,7 +1747,7 @@ const A = {
     try {
       const v = S.vp.get();
       const d = await api('instances.create', { name, ...v, ram_mb: $('#cr-ram').value, java_args: $('#cr-jvm').value });
-      await refresh(); closeModal(); toast(`Сборка «${d.instance.name}» создана`, 'ok'); goInst(d.instance.key);
+      await refresh(); closeModal(); toast(`${tr("Сборка «","Assembly \"")}${d.instance.name}${tr("» создана","» created")}`, 'ok'); goInst(d.instance.key);
     } catch (e) { toast(e.message, 'error'); el.disabled = false; }
   },
   play: async el => { try { await api('play', { key: el.dataset.key }); S.tasks[el.dataset.key] = { phase: 'preparing' }; if (S.wake) S.wake(); await refresh(); render({ soft: true }); } catch (e) { toast(e.message, 'error'); if (/аккаунт/i.test(e.message)) acctMenu($('.acct-btn')); } },
@@ -1843,27 +1757,26 @@ const A = {
   'open-sub': el => api('instances.open_folder', { key: el.dataset.key, sub: el.dataset.sub }),
   'open-app': el => api('app.open', { what: el.dataset.what }),
   'open-url': el => api('app.open_url', { url: el.dataset.url }),
-  'copy-text': async el => { try { await navigator.clipboard.writeText(el.dataset.text); toast('Скопировано', 'ok'); } catch (e) { toast('Не удалось скопировать — выдели текст вручную', 'error'); } },
+  'copy-text': async el => { try { await navigator.clipboard.writeText(el.dataset.text); toast(tr("Скопировано","Copied"), 'ok'); } catch (e) { toast(tr("Не удалось скопировать — выдели текст вручную","Failed to copy - select text manually"), 'error'); } },
   'inst-menu': el => {
     const k = esc(el.dataset.key);
-    popAt(el, `<button class="item" data-act="inst-export" data-key="${k}">${ic('upload', 16)} Экспорт в .zip</button>
-      <button class="item" data-act="inst-dup" data-key="${k}">${ic('copy', 16)} Сделать копию</button><hr><button class="item danger" data-act="inst-delete" data-key="${k}">${ic('trash', 16)} Удалить сборку</button>`, { right: true });
+    popAt(el, `<button class="item" data-act="inst-export" data-key="${k}">${ic('upload', 16)}${tr(" Экспорт в .zip</button>\n      <button class=\"item\" data-act=\"inst-dup\" data-key=\""," Export to .zip</button>\n      <button class=\"item\" data-act=\"inst-dup\" data-key=\"")}${k}">${ic('copy', 16)}${tr(" Сделать копию</button><hr><button class=\"item danger\" data-act=\"inst-delete\" data-key=\""," Make a copy</button><hr><button class=\"item danger\" data-act=\"inst-delete\" data-key=\"")}${k}">${ic('trash', 16)}${tr(" Удалить сборку</button>"," Delete assembly</button>")}`, { right: true });
   },
   'inst-export': el => { closePop(); openExport(el.dataset.key); },
   'inst-dup': async el => {
     closePop();
     const it = getItem(el.dataset.key);
-    const name = await askText({ title: 'Копия сборки', label: 'Название копии', value: it.name + ' (копия)', ok: 'Создать копию' });
+    const name = await askText({ title: tr("Копия сборки","Assembly copy"), label: tr("Название копии","Copy name"), value: it.name + ' (копия)', ok: tr("Создать копию","Create a copy") });
     if (!name) return;
-    toast('Копирую…');
+    toast(tr("Копирую…","I'm copying..."));
     const d = await api('instances.duplicate', { key: it.key, name });
-    await refresh(); toast('Копия создана', 'ok'); goInst(d.instance.key);
+    await refresh(); toast(tr("Копия создана","Copy created"), 'ok'); goInst(d.instance.key);
   },
   'inst-delete': async el => {
     closePop();
     const it = getItem(el.dataset.key);
-    if (!await confirmBox({ title: 'Удалить сборку?', text: `«${esc(it.name)}» будет удалена вместе с мирами, модами и настройками. Это нельзя отменить.`, ok: 'Удалить', danger: true })) return;
-    await api('instances.delete', { id: it.id }); await refresh(); toast('Сборка удалена', 'ok'); go('library');
+    if (!await confirmBox({ title: tr("Удалить сборку?","Delete the assembly?"), text: `«${esc(it.name)}${tr("» будет удалена вместе с мирами, модами и настройками. Это нельзя отменить.","\" will be deleted along with worlds, mods and settings. This cannot be undone.")}`, ok: tr("Удалить","Delete"), danger: true })) return;
+    await api('instances.delete', { id: it.id }); await refresh(); toast(tr("Сборка удалена","Assembly deleted"), 'ok'); go('library');
   },
   'icon-toggle': () => { S.ic.open = !S.ic.open; renderIconPicker(); },
   'icon-seed': el => { S.ic.icon = ''; S.ic.icon_seed = el.dataset.s; S.ic.preview = ''; renderIconPicker(); },
@@ -1875,7 +1788,7 @@ const A = {
         const { blob, data } = await squareIcon(file);
         const d = await upload('icon', { key: S.ic.key }, new File([blob], 'icon.png', { type: 'image/png' }));
         S.ic.icon = 'custom'; S.ic.preview = data; S.ic.icon_v = d.instance ? d.instance.icon_v : 0;
-        await refresh(); renderIconPicker(); toast('Своя картинка загружена', 'ok');
+        await refresh(); renderIconPicker(); toast(tr("Своя картинка загружена","Your image has been uploaded"), 'ok');
       } catch (e) { toast(e.message, 'error'); }
     };
     f.click();
@@ -1886,11 +1799,11 @@ const A = {
     try {
       const v = S.vp.get();
       await api('instances.update', { id: el.dataset.id, name: $('#s-name').value, ...v, ram_mb: $('#s-ram').value || 0, java_args: $('#s-jvm').value, notes: $('#s-notes').value, icon: S.ic.icon, icon_seed: S.ic.icon_seed });
-      await refresh(); toast('Сохранено', 'ok'); render({ soft: true, hard: true });
+      await refresh(); toast(tr("Сохранено","Saved"), 'ok'); render({ soft: true, hard: true });
     } catch (e) { toast(e.message, 'error'); } finally { el.disabled = false; }
   },
-  'net-host': el => { el.disabled = true; toast('Создаю комнату…'); return netRun(() => api('room.host', {})); },
-  'net-join': el => { const code = $('#net-code').value.trim(); if (!code) { toast('Вставь код комнаты', 'error'); return; } el.disabled = true; toast('Подключаюсь…'); return netRun(() => api('room.join', { code })); },
+  'net-host': el => { el.disabled = true; toast(tr("Создаю комнату…","I'm creating a room...")); return netRun(() => api('room.host', {})); },
+  'net-join': el => { const code = $('#net-code').value.trim(); if (!code) { toast(tr("Вставь код комнаты","Insert room code"), 'error'); return; } el.disabled = true; toast(tr("Подключаюсь…","Connecting...")); return netRun(() => api('room.join', { code })); },
   'net-leave': () => netRun(() => api('room.leave')),
   'net-port': () => netRun(() => api('room.set_port', { port: +$('#net-port').value || 0 })),
   'save-app-settings': async () => {
@@ -1899,33 +1812,31 @@ const A = {
       const el = $('#' + id); if (el) body[k] = num ? +el.value : el.value;
     }
     const d = await api('settings.set', body);
-    S.st.settings = d.settings; toast('Настройки сохранены', 'ok');
+    S.st.settings = d.settings; toast(tr("Настройки сохранены","Settings saved"), 'ok');
     setTimeout(async () => { await refresh(); }, 1500);
   },
   'update-check': async () => { await checkUpdate(true); render(); },
   'update-install': async () => {
     S.upd = { ...S.upd, busy: 'install' }; render();
-    try { await api('app.update_install', {}); toast('Перезапускаю лаунчер…', 'ok'); }
+    try { await api('app.update_install', {}); toast(tr("Перезапускаю лаунчер…","I restart the launcher..."), 'ok'); }
     catch (e) { S.upd = { ...S.upd, busy: false }; render(); toast(e.message, 'error'); }
   },
   'set-tab': el => { S.setTab = el.dataset.tab; render(); },
   'wipe-data': () => {
     modal({
-      title: 'Удалить все данные?',
-      body: `<p>Будут безвозвратно удалены <b>все сборки, миры, моды, скриншоты</b>, скачанная Java и кэш. Настройки и аккаунты останутся.</p>
-        <p class="hint" style="margin-top:10px">Если уверен, напиши слово <b>УДАЛИТЬ</b> большими буквами:</p>
-        <input type="text" id="wipe-word" autocomplete="off" placeholder="УДАЛИТЬ" style="margin-top:8px;width:100%">`,
-      foot: '<button class="btn" data-act="modal-close">Отмена</button><button class="btn danger" id="wipe-go" disabled>Удалить всё</button>',
+      title: tr("Удалить все данные?","Delete all data?"),
+      body: `${tr("<p>Будут безвозвратно удалены <b>все сборки, миры, моды, скриншоты</b>, скачанная Java и кэш. Настройки и аккаунты останутся.</p>\n        <p class=\"hint\" style=\"margin-top:10px\">Если уверен, напиши слово <b>УДАЛИТЬ</b> большими буквами:</p>\n        <input type=\"text\" id=\"wipe-word\" autocomplete=\"off\" placeholder=\"УДАЛИТЬ\" style=\"margin-top:8px;width:100%\">","<p>Will be permanently deleted <b>all builds, worlds, mods, screenshots</b>, downloaded Java and cache. Settings and accounts will remain.</p>\n        <p class=\"hint\" style=\"margin-top:10px\">If you are sure, write the word <b>DELETE</b> in capital letters:</p>\n        <input type=\"text\" id=\"wipe-word\" autocomplete=\"off\" placeholder=\"DELETE\" style=\"margin-top:8px;width:100%\">")}`,
+      foot: tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn danger\" id=\"wipe-go\" disabled>Удалить всё</button>","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn danger\" id=\"wipe-go\" disabled>Delete everything</button>"),
       onMount: m => {
         const inp = $('#wipe-word', m), go = $('#wipe-go', m);
         inp.addEventListener('input', () => { go.disabled = inp.value.trim() !== 'УДАЛИТЬ'; });
         go.onclick = async () => {
           if (inp.value.trim() !== 'УДАЛИТЬ') return;
-          go.disabled = true; go.textContent = 'Удаляю…';
+          go.disabled = true; go.textContent = tr("Удаляю…","I'm deleting...");
           try {
             const r = await api('app.wipe_data', { confirm: 'УДАЛИТЬ' });
             closeModal();
-            toast(r.failed && r.failed.length ? `Удалено папок: ${r.removed}. Не удалось: ${r.failed.join(', ')} (возможно, они заняты)` : `Готово, удалено папок: ${r.removed}`, r.failed && r.failed.length ? 'error' : 'ok');
+            toast(r.failed && r.failed.length ? `${tr("Удалено папок: ","Deleted folders: ")}${r.removed}${tr(". Не удалось: ",". Failed: ")}${r.failed.join(', ')}${tr(" (возможно, они заняты)"," (maybe they are busy)")}` : `${tr("Готово, удалено папок: ","Done, deleted folders: ")}${r.removed}`, r.failed && r.failed.length ? 'error' : 'ok');
             await refresh(); location.hash = '#/library'; render();
           } catch (e) { closeModal(); toast(e.message, 'error'); }
         };
@@ -1936,11 +1847,11 @@ const A = {
   'sound-toggle': el => { setTheme({ ...(S.theme || {}), sound: el.checked ? 'on' : 'off' }); sfx('toggle'); },
   'theme-style': el => {
     const k = fxKeep();
-    if (el.dataset.id && k.event) { toast('Нельзя включить стиль вместе с сезоном или праздником. Сначала выбери «Без эффектов» в разделе «Сезоны и праздники».', 'error'); render(); return; }
+    if (el.dataset.id && k.event) { toast(tr("Нельзя включить стиль вместе с сезоном или праздником. Сначала выбери «Без эффектов» в разделе «Сезоны и праздники».","You cannot incorporate style with a season or holiday. First, select “No Effects” under “Seasons and Holidays.”"), 'error'); render(); return; }
     setTheme(el.dataset.id ? { ...k, style: el.dataset.id } : k); render();
   },
   'theme-preset': el => { setTheme({ ...fxKeep(), preset: el.dataset.id }); render(); },
-  'theme-reset': () => { setTheme(fxKeep()); render(); toast('Цвета сброшены', 'ok'); },
+  'theme-reset': () => { setTheme(fxKeep()); render(); toast(tr("Цвета сброшены","Colors are reset"), 'ok'); },
   'acct-menu': (el, e) => { e.stopPropagation(); acctMenu($('.acct-btn')); },
   'acct-select': async el => { await api('accounts.select', { uuid: el.dataset.uuid }); await refresh(); closePop(); render({ soft: true }); },
   'acct-remove': async el => { await api('accounts.remove', { uuid: el.dataset.uuid, type: el.dataset.type }); await refresh(); closePop(); render({ soft: true }); },
@@ -1953,31 +1864,31 @@ const A = {
   'mods-add': () => { const f = $('#file-mod'); f.onchange = () => uploadFiles([...f.files], 'mods'); f.click(); },
   'mod-toggle': async el => { try { await api('mods.toggle', { key: S.mods.key, file: el.dataset.file }); S.mods = { ...(await api('mods.list', { key: S.mods.key })), key: S.mods.key, local: true }; } catch (e) { toast(e.message, 'error'); } drawMods(); },
   'mod-delete': async el => {
-    if (!await confirmBox({ title: 'Удалить мод?', text: esc(el.dataset.file), ok: 'Удалить', danger: true })) return;
+    if (!await confirmBox({ title: tr("Удалить мод?","Delete the mod?"), text: esc(el.dataset.file), ok: tr("Удалить","Delete"), danger: true })) return;
     await api('mods.delete', { key: S.mods.key, files: [el.dataset.file] });
     S.mods = { ...(await api('mods.list', { key: S.mods.key })), key: S.mods.key, local: true }; drawMods(); refresh();
   },
   'mods-check': async el => {
-    el.disabled = true; el.innerHTML = '<span class="spin"></span> Проверяю…';
+    el.disabled = true; el.innerHTML = tr("<span class=\"spin\"></span> Проверяю…","<span class=\"spin\"></span> I'm checking...");
     try {
       const d = await api('mods.check_updates', { key: S.mods.key });
       S.mods.updates = d.updates.map(u => u.file);
-      toast(d.updates.length ? `Найдено обновлений: ${d.updates.length}` : 'Все моды актуальны', d.updates.length ? 'info' : 'ok');
+      toast(d.updates.length ? `${tr("Найдено обновлений: ","Updates found: ")}${d.updates.length}` : tr("Все моды актуальны","All mods are current"), d.updates.length ? 'info' : 'ok');
     } catch (e) { toast(e.message, 'error'); }
-    el.disabled = false; el.innerHTML = `${ic('refresh')} Проверить обновления`; drawMods();
+    el.disabled = false; el.innerHTML = `${ic('refresh')}${tr(" Проверить обновления"," Check for updates")}`; drawMods();
   },
   'mod-update': async el => { await modUpdate([el.dataset.file]); },
   'mods-update-all': async () => { await modUpdate(S.mods.updates); },
   /* миры */
-  'world-backup': async el => { const d = await api('worlds.backup', { key: el.dataset.key, name: el.dataset.name }); toast(`Копия сохранена: ${d.path}`, 'ok'); },
+  'world-backup': async el => { const d = await api('worlds.backup', { key: el.dataset.key, name: el.dataset.name }); toast(`${tr("Копия сохранена: ","Copy saved: ")}${d.path}`, 'ok'); },
   'world-delete': async el => {
-    if (!await confirmBox({ title: 'Удалить мир?', text: `Мир «${esc(el.dataset.name)}» будет удалён навсегда. Сначала можно сделать резервную копию.`, ok: 'Удалить', danger: true })) return;
-    await api('worlds.delete', { key: el.dataset.key, name: el.dataset.name }); toast('Мир удалён', 'ok'); loadTab(getItem(el.dataset.key), 'worlds');
+    if (!await confirmBox({ title: tr("Удалить мир?","Delete world?"), text: `${tr("Мир «","World \"")}${esc(el.dataset.name)}${tr("» будет удалён навсегда. Сначала можно сделать резервную копию.","\" will be deleted forever. You can make a backup first.")}`, ok: tr("Удалить","Delete"), danger: true })) return;
+    await api('worlds.delete', { key: el.dataset.key, name: el.dataset.name }); toast(tr("Мир удалён","The world is removed"), 'ok'); loadTab(getItem(el.dataset.key), 'worlds');
   },
-  'log-copy': async () => { try { await navigator.clipboard.writeText($('#logbox').innerText); toast('Журнал скопирован', 'ok'); } catch (e) { toast('Не удалось скопировать', 'error'); } },
+  'log-copy': async () => { try { await navigator.clipboard.writeText($('#logbox').innerText); toast(tr("Журнал скопирован","Magazine copied"), 'ok'); } catch (e) { toast(tr("Не удалось скопировать","Failed to copy"), 'error'); } },
   /* Modrinth */
   'br-type': el => { S.br.type = el.dataset.t; S.br.tags.clear(); S.br.tagsOpen = false; drawTags(); $$('#br-types button').forEach(b => b.classList.toggle('on', b === el)); brSearch(true); },
-  'br-tag': el => { const B = S.br, t = el.dataset.t; if (!B.tags.has(t) && B.tags.size >= (B.src === 'curseforge' ? 10 : 6)) { toast('Достигнут лимит выбранных тегов', 'info'); return; } B.tags.has(t) ? B.tags.delete(t) : B.tags.add(t); drawTags(); brSearch(true); },
+  'br-tag': el => { const B = S.br, t = el.dataset.t; if (!B.tags.has(t) && B.tags.size >= (B.src === 'curseforge' ? 10 : 6)) { toast(tr("Достигнут лимит выбранных тегов","The limit of selected tags has been reached"), 'info'); return; } B.tags.has(t) ? B.tags.delete(t) : B.tags.add(t); drawTags(); brSearch(true); },
   'lim-toggle': () => drawLimit(!$('#br-lim .vsel-menu')),
   'lim-set': el => { const B = S.br, n = +el.dataset.n; drawLimit(false); if (!B || !LIMITS.includes(n) || n === B.limit) return; B.limit = n; setTheme({ ...(S.theme || {}), br_limit: String(n) }); drawLimit(); brSearch(true); },
   'br-tags-toggle': async () => {
@@ -1986,7 +1897,7 @@ const A = {
       try {
         const d = await api('curseforge.categories', { type });
         B.cfTags ||= {}; B.cfTags[type] = cfTagList(type, d.categories);
-        if (!B.cfTags[type].length) toast('Категории CurseForge не найдены', 'info');
+        if (!B.cfTags[type].length) toast(tr("Категории CurseForge не найдены","CurseForge categories not found"), 'info');
       } catch (e) { B.tagsOpen = false; toast(e.message, 'error'); }
     }
     if (S.br === B) drawTags();
@@ -1999,27 +1910,27 @@ const A = {
   'shot-step': el => shotViewer(S.shotIdx + +el.dataset.d),
   'shot-del': async () => {
     const s = shotsVisible()[S.shotIdx]; if (!s) return;
-    if (!await confirmBox({ title: 'Удалить скриншот?', text: esc(s.inst + ' · ' + s.file), ok: 'Удалить', danger: true })) return;
-    await api('shots.delete', { key: s.key, file: s.file }); S.shots.list = S.shots.list.filter(x => !(x.key === s.key && x.file === s.file)); drawShots(); toast('Скриншот удалён', 'ok');
+    if (!await confirmBox({ title: tr("Удалить скриншот?","Delete screenshot?"), text: esc(s.inst + ' · ' + s.file), ok: tr("Удалить","Delete"), danger: true })) return;
+    await api('shots.delete', { key: s.key, file: s.file }); S.shots.list = S.shots.list.filter(x => !(x.key === s.key && x.file === s.file)); drawShots(); toast(tr("Скриншот удалён","Screenshot deleted"), 'ok');
   },
   'shot-copy': async () => {
     const s = shotsVisible()[S.shotIdx]; if (!s) return;
-    try { const blob = await (await fetch(shotURL(s))).blob(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob.type === 'image/png' ? blob : await new Promise(r => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); c.toBlob(r, 'image/png'); }; i.src = URL.createObjectURL(blob); }) })]); toast('Скриншот скопирован', 'ok'); }
-    catch (e) { toast('Не удалось скопировать. Используй «В «Изображения»».', 'error'); }
+    try { const blob = await (await fetch(shotURL(s))).blob(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob.type === 'image/png' ? blob : await new Promise(r => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); c.toBlob(r, 'image/png'); }; i.src = URL.createObjectURL(blob); }) })]); toast(tr("Скриншот скопирован","Screenshot copied"), 'ok'); }
+    catch (e) { toast(tr("Не удалось скопировать. Используй «В «Изображения»».","Failed to copy. Use \"In \"Images\"\"."), 'error'); }
   },
   'shot-save': async () => { const s = shotsVisible()[S.shotIdx]; if (!s) return; const d = await api('shots.save_copy', { key: s.key, file: s.file }); toast('Сохранено: ' + d.path, 'ok'); },
   'skins-reload': () => loadSkins(),
-  'skin-upload': () => { const f = $('#skin-file'); f.onchange = async () => { const file = f.files[0]; f.value = ''; if (!file) return; try { await upload('skin', {}, file); toast('Скин добавлен в библиотеку', 'ok'); await loadSkins(false); } catch (e) { toast(e.message, 'error'); } }; f.click(); },
+  'skin-upload': () => { const f = $('#skin-file'); f.onchange = async () => { const file = f.files[0]; f.value = ''; if (!file) return; try { await upload('skin', {}, file); toast(tr("Скин добавлен в библиотеку","Skin added to library"), 'ok'); await loadSkins(false); } catch (e) { toast(e.message, 'error'); } }; f.click(); },
   'skin-lookup': skinLookup,
   'skin-edit': el => skinEdit(el.dataset.id),
   'skin-apply': el => {
     const s = S.sk.list.find(x => x.id === el.dataset.id), acc = skinAcc();
-    if (!acc) { toast('Сначала войди через Microsoft', 'error'); return; }
-    return skinRun(() => api('skins.apply', { uuid: acc.uuid, id: s.id }), `Скин «${s.name}» надет. В игре он обновится при следующем входе`);
+    if (!acc) { toast(tr("Сначала войди через Microsoft","Login with Microsoft first"), 'error'); return; }
+    return skinRun(() => api('skins.apply', { uuid: acc.uuid, id: s.id }), `${tr("Скин «","Skin \"")}${s.name}${tr("» надет. В игре он обновится при следующем входе","» put on. The game will update the next time you log in")}`);
   },
-  'skin-reset': async () => { const acc = skinAcc(); if (acc && await confirmBox({ title: 'Сбросить скин?', text: 'Вернётся стандартный скин Minecraft. Твой текущий скин пропадёт, если не сохранить его в библиотеку.', ok: 'Сбросить', danger: true })) skinRun(() => api('skins.reset', { uuid: acc.uuid }), 'Скин сброшен'); },
-  'cape-set': el => { const acc = skinAcc(); return skinRun(() => api('skins.cape', { uuid: acc.uuid, cape_id: el.dataset.id }), el.dataset.id ? 'Плащ надет' : 'Плащ снят'); },
-  'skin-save-current': async () => { const acc = skinAcc(); await api('skins.import_current', { uuid: acc.uuid }); toast('Скин сохранён в библиотеку', 'ok'); await loadSkins(false); },
+  'skin-reset': async () => { const acc = skinAcc(); if (acc && await confirmBox({ title: tr("Сбросить скин?","Reset skin?"), text: tr("Вернётся стандартный скин Minecraft. Твой текущий скин пропадёт, если не сохранить его в библиотеку.","The standard Minecraft skin will return. Your current skin will be lost if you do not save it to your library."), ok: tr("Сбросить","Reset"), danger: true })) skinRun(() => api('skins.reset', { uuid: acc.uuid }), tr("Скин сброшен","Skin reset")); },
+  'cape-set': el => { const acc = skinAcc(); return skinRun(() => api('skins.cape', { uuid: acc.uuid, cape_id: el.dataset.id }), el.dataset.id ? tr("Плащ надет","Cloak is on") : tr("Плащ снят","Cloak removed")); },
+  'skin-save-current': async () => { const acc = skinAcc(); await api('skins.import_current', { uuid: acc.uuid }); toast(tr("Скин сохранён в библиотеку","Skin saved to library"), 'ok'); await loadSkins(false); },
   'br-page': el => { const B = S.br, n = +el.dataset.n, max = Math.ceil(B.total / brLimit(B)); if (!(n >= 0 && n < max) || n === B.page) return; B.page = n; brSearch(false); $('#br-q')?.scrollIntoView?.({ block: 'start' }); },
   'br-open': el => { const h = S.br.hits.find(x => x.project_id === el.dataset.pid); if (h) openProject(h); },
   'br-back': () => { const D = S.br.detail; if (D && D.pushed && history.state && history.state.brDetail) history.back(); else { S.br.detail = null; drawDetail(); } },
@@ -2035,8 +1946,8 @@ const A = {
     const B = S.br, h = B.hits.find(x => x.project_id === el.dataset.pid);
     if (!h) return;
     if (B.type === 'modpack') {
-      B.busy.add(h.project_id); drawHits(); toast(`Создаю сборку «${h.title}»…`);
-      try { const d = await api(B.src + '.install', { project_id: h.project_id, type: 'modpack', title: h.title, icon_url: h.icon_url, site_url: h.site_url || '' }); await refresh(); toast(`Сборка «${d.instance.name}» создана`, 'ok'); if (d.icon_warning) toast('Сборка установлена, но её картинку скачать не удалось.', 'info'); if (d.skipped?.length) toast(`${d.skipped.length} ${plural(d.skipped.length, 'мод не скачан', 'мода не скачано', 'модов не скачано')}: авторы запретили загрузку из лаунчеров. Скачай их на сайте CurseForge и добавь во вкладке «Моды».`, 'error'); goInst(d.instance.key); }
+      B.busy.add(h.project_id); drawHits(); toast(`${tr("Создаю сборку «","I am creating an assembly \"")}${h.title}»…`);
+      try { const d = await api(B.src + '.install', { project_id: h.project_id, type: 'modpack', title: h.title, icon_url: h.icon_url, site_url: h.site_url || '' }); await refresh(); toast(`${tr("Сборка «","Assembly \"")}${d.instance.name}${tr("» создана","» created")}`, 'ok'); if (d.icon_warning) toast(tr("Сборка установлена, но её картинку скачать не удалось.","The assembly is installed, but its image could not be downloaded."), 'info'); if (d.skipped?.length) toast(`${d.skipped.length} ${plural(d.skipped.length, tr("мод не скачан","mod not downloaded"), tr("мода не скачано","fashion not downloaded"), tr("модов не скачано","no mods downloaded"))}${tr(": авторы запретили загрузку из лаунчеров. Скачай их на сайте CurseForge и добавь во вкладке «Моды».",": The authors have prohibited downloading from launchers. Download them from the CurseForge website and add them in the “Mods” tab.")}`, 'error'); goInst(d.instance.key); }
       catch (e) { toast(e.message, 'error'); } finally { B.busy.delete(h.project_id); drawHits(); }
       return;
     }
@@ -2047,7 +1958,7 @@ const A = {
 async function modUpdate(files) {
   try {
     const d = await api('mods.update', { key: S.mods.key, files });
-    toast(`Обновлено модов: ${d.updated}`, 'ok');
+    toast(`${tr("Обновлено модов: ","Updated mods: ")}${d.updated}`, 'ok');
     S.mods = { ...(await api('mods.list', { key: S.mods.key })), key: S.mods.key, local: true };
     S.mods.updates = [];
   } catch (e) { toast(e.message, 'error'); }
@@ -2059,7 +1970,7 @@ async function uploadFiles(files, folder) {
     try { await upload('content', { key: r.key, folder }, f); ok++; } catch (e) { toast(`${f.name}: ${e.message}`, 'error'); }
   }
   if (ok) {
-    toast(`Добавлено файлов: ${ok}`, 'ok');
+    toast(`${tr("Добавлено файлов: ","Files added: ")}${ok}`, 'ok');
     await refresh();
     if (r.tab === 'mods') loadTab(getItem(r.key), 'mods');
   }
@@ -2086,13 +1997,14 @@ document.addEventListener('input', e => {
   if (id === 'lib-q') { S.lib.q = e.target.value; $('#grid').innerHTML = gridHTML(); $('#hero').innerHTML = heroHTML(); }
   else if (id === 'mod-q') { S.modq = e.target.value; drawMods(); }
   else if (id === 'br-q') debouncedBr(e.target.value);
-  else if (id && id.startsWith('th-event-')) { const v = id.slice(9), t = { ...(S.theme || {}) }; if (v !== 'off' && t.style) { toast('Нельзя включить сезон или праздник вместе со стилем. Сначала выбери «Стандартный» стиль.', 'error'); render(); return; } if (v === 'off') delete t.event; else t.event = v; setTheme(t); render(); }
+  else if (id && id.startsWith('th-event-')) { const v = id.slice(9), t = { ...(S.theme || {}) }; if (v !== 'off' && t.style) { toast(tr("Нельзя включить сезон или праздник вместе со стилем. Сначала выбери «Стандартный» стиль.","You cannot include a season or holiday along with a style. First, select the \"Standard\" style."), 'error'); render(); return; } if (v === 'off') delete t.event; else t.event = v; setTheme(t); render(); }
   else if (id && id.startsWith('th-')) { const k = id.slice(3), t = { ...(S.theme || {}), [k]: e.target.value }; delete t.style; setTheme(t); }
 });
 const debouncedBr = debounce(v => { if (S.br) { S.br.q = v.trim(); brSearch(true); } }, 350);
 document.addEventListener('change', e => {
   const id = e.target.id;
-  if (id === 'lib-sort') { S.lib.sort = e.target.value; $('#grid').innerHTML = gridHTML(); }
+  if (id === 'launcher-language') { setTheme({ ...(S.theme || {}), lang: e.target.value }); render({hard:true}); }
+  else if (id === 'lib-sort') { S.lib.sort = e.target.value; $('#grid').innerHTML = gridHTML(); }
   else if (id === 'shots-filter') { S.shots.filter = e.target.value; drawShots(); }
   else if (id === 'skin-acc') { S.sk.uuid = e.target.value; loadSkins(true); }
   else if (S.br && id === 'br-sort') { S.br.sort = e.target.value; brSearch(true); }
@@ -2105,8 +2017,8 @@ let dragDepth = 0;
 const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 function dropKind() {
   const r = route();
-  if (r.name === 'i' && getItem(r.key)?.kind === 'local' && r.tab === 'mods') return { kind: 'mods', text: 'Отпусти .jar-файлы, чтобы добавить моды' };
-  if (r.name === 'library') return { kind: 'import', text: 'Отпусти .mrpack или .zip, чтобы импортировать сборку' };
+  if (r.name === 'i' && getItem(r.key)?.kind === 'local' && r.tab === 'mods') return { kind: 'mods', text: tr("Отпусти .jar-файлы, чтобы добавить моды","Release .jar files to add mods") };
+  if (r.name === 'library') return { kind: 'import', text: tr("Отпусти .mrpack или .zip, чтобы импортировать сборку","Drop .mrpack or .zip to import the assembly") };
   return null;
 }
 addEventListener('dragenter', e => {
@@ -2168,12 +2080,12 @@ function updateProgressUI() {
   const e = entries.find(([k]) => k === r.key) || entries.find(([k]) => k === 'global') || entries[0];
   const bar = $('#gprog'), pill = $('#statuspill');
   if (!e && !preparing) { bar.hidden = true; pill.hidden = true; return; }
-  const v = e ? e[1] : { label: 'Готовлю запуск', done: 0, total: 0 };
+  const v = e ? e[1] : { label: tr("Готовлю запуск","I'm preparing to launch"), done: 0, total: 0 };
   bar.hidden = false;
   bar.classList.toggle('indeterminate', !v.total);
   $('i', bar).style.width = v.total ? (v.done / v.total * 100) + '%' : '';
   pill.hidden = false;
-  pill.innerHTML = `<span class="spin"></span>${esc(v.label)}${v.total ? ` ${v.done} из ${v.total}` : '…'}`;
+  pill.innerHTML = `<span class="spin"></span>${esc(v.label)}${v.total ? ` ${v.done}${tr(" из "," of ")}${v.total}` : '…'}`;
 }
 const phases = t => JSON.stringify(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.phase])));
 async function checkUpdate(manual) {
@@ -2181,8 +2093,8 @@ async function checkUpdate(manual) {
   try {
     const d = await api('app.update_check', {});
     S.upd = { ...d, checked: true, busy: false };
-    if (d.available && !manual) toast(`Вышла новая версия ${d.latest}. Установить: Настройки → Обновления`, 'info');
-    if (manual) toast(d.available ? `Найдена версия ${d.latest}` : 'У тебя последняя версия', d.available ? 'info' : 'ok');
+    if (d.available && !manual) toast(`${tr("Вышла новая версия ","New version released ")}${d.latest}${tr(". Установить: Настройки → Обновления",". Install: Settings → Updates")}`, 'info');
+    if (manual) toast(d.available ? `${tr("Найдена версия ","Version found ")}${d.latest}` : tr("У тебя последняя версия","Do you have the latest version?"), d.available ? 'info' : 'ok');
   } catch (e) { S.upd = { ...S.upd, busy: false, error: manual ? e.message : '' }; if (manual) toast(e.message, 'error'); }
   if (!manual) { try { renderRail(route()); } catch (e) { } }
 }
@@ -2210,7 +2122,7 @@ function hideSplash() {
 }
 (async function init() {
   try { await refresh(); } catch (e) {
-    $('#view').innerHTML = `<div class="page"><div class="empty"><h3>Не удалось загрузить данные</h3><p>${esc(e.message)}</p></div></div>`;
+    $('#view').innerHTML = `${tr("<div class=\"page\"><div class=\"empty\"><h3>Не удалось загрузить данные</h3><p>","<div class=\"page\"><div class=\"empty\"><h3>Failed to load data</h3><p>")}${esc(e.message)}</p></div></div>`;
     hideSplash();
     return;
   }

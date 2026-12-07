@@ -24,6 +24,10 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="3.1.${{ github.run_number }}"; fi
           echo "FL_VERSION=$V" >> "$GITHUB_ENV"
           echo "VERSION_TAG=v$V" >> "$GITHUB_ENV"
+      - name: Проверка языка интерфейса
+        run: |
+          node --check ui/app.js
+          node ui/locale.test.cjs
       - name: Тесты ядра
         run: |
           set -o pipefail
