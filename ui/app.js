@@ -1616,7 +1616,7 @@ function settingsHTML() {
   }
   const saves = tab === 'game' || tab === 'accounts';
   return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Настройки</h1><p class=\"sub\">Версия ","<div class=\"page\"><div class=\"page-head\"><div><h1>Settings</h1><p class=\"sub\">Version ")}${esc(S.st.version)}</p></div><div class="head-actions">${saves ? tr("<button class=\"btn primary\" data-act=\"save-app-settings\">Сохранить</button>","<button class=\"btn primary\" data-act=\"save-app-settings\">Save</button>") : ''}${tr("</div></div>\n    <div class=\"set-wrap\"><nav class=\"set-nav\" aria-label=\"Разделы настроек\">","</div></div>\n    <div class=\"set-wrap\"><nav class=\"set-nav\" aria-label=\"Settings sections\">")}${SET_TABS.map(([id, label, icon]) => `<button class="${tab === id ? 'on' : ''}" data-act="set-tab" data-tab="${id}">${ic(icon, 18)}${loc(label)}${id === 'about' && S.upd && S.upd.available ? tr("<i class=\"tab-dot\" title=\"Есть обновление\"></i>","<i class=\"tab-dot\" title=\"There is an update\"></i>") : ''}</button>`).join('')}</nav>
-    <div class="set-body">${body}</div></div></div>`;
+    <div class="set-body">${body}<section class="panel"><h2 class="sec">${tr('Конфиденциальность','Privacy')}</h2><p class="hint">${tr('Как лаунчер использует и хранит данные, и как их удалить.','How the launcher uses and stores data and how to delete it.')}</p><button class="btn" style="margin-top:12px" data-act="open-link" data-url="https://github.com/Kingo0off/ATL-Launcher/blob/main/PRIVACY.md">${ic('link', 15)} ${tr('Политика конфиденциальности','Privacy policy')}</button></section></div></div></div>`;
 }
 
 /* ====================== сеть: комнаты ====================== */

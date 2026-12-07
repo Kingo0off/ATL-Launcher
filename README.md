@@ -1,6 +1,6 @@
 # ATL Launcher
 
-[English](#english) · [Русский](#русский)
+[English](#english) · [Русский](#русский) · [Privacy Policy / Политика конфиденциальности](PRIVACY.md)
 
 ## English
 
