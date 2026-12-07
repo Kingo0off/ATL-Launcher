@@ -2227,19 +2227,27 @@ var ENTER_AT = 0;
 function fxEnter(r) {
   const key = r.name + '/' + (r.key || '') + '/' + (r.tab || '');
   const v = $('#view');
-  if (!v || key === S.lastView) return;
+  if (!v) return;
+  if (r.name === 'settings' && S.lastView === key) {
+    const sb = $('.set-body');
+    if (sb) { sb.classList.remove('enter'); void sb.offsetWidth; sb.classList.add('enter'); }
+    return;
+  }
+  if (key === S.lastView) return;
   S.lastView = key;
-  ENTER_AT = performance.now();
+  ENTER_AT = performance.now() + 2200;
   v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter');
 }
 new MutationObserver(muts => {
-  if (performance.now() - ENTER_AT > 1800) return;
+  if (performance.now() - ENTER_AT > 1800) return;  /* окно: 4 с после смены страницы, 1,8 с после действия */
   for (const m of muts) for (const n of m.addedNodes) {
     if (n.nodeType !== 1) continue;
     const items = n.matches('.card, .hit, .shot') ? [n] : [...n.querySelectorAll('.card, .hit, .shot')];
     items.forEach(el => { if (el.classList.contains('stag')) return; const i = Math.min([...el.parentNode.children].indexOf(el), 14); el.style.setProperty('--i', i); el.classList.add('stag'); });
   }
 }).observe(document.getElementById('view') || document.body, { childList: true, subtree: true });
+addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#view [data-act], #view .pg, #view .tab')) ENTER_AT = performance.now(); });
+addEventListener('keyup', e => { if (e.target.closest && e.target.closest('#view input')) ENTER_AT = performance.now() + 600; });
 addEventListener('pointerdown', e => {
   const b = e.target.closest && e.target.closest('.btn, .card-play, .set-nav button, .tab, .seg button');
   if (!b || b.disabled || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
