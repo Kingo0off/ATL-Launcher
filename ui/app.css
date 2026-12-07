@@ -1143,7 +1143,8 @@ html[data-style=vapor] ::selection { background:#ff71ce; color:#2a0a4a; }
 .card.new-card:hover { transform: translateY(-3px); }
 
 /* волна при клике */
-.btn, .card-play, .set-nav button, .tab, .seg button { position: relative; overflow: hidden; }
+.btn, .set-nav button, .tab, .seg button { position: relative; overflow: hidden; }
+.card-play { overflow: hidden; }
 .ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .15; transform: scale(0); animation: ripple .6s var(--ease-out) forwards; }
 @keyframes ripple { to { transform: scale(1); opacity: 0; } }
 
