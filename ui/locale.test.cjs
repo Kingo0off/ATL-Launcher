@@ -10,3 +10,16 @@ assert.match(play(),/Временно недоступно/);assert.match(play()
 state.theme.lang='en';assert.match(play(),/Temporarily unavailable/);assert.match(play(),/disabled/);assert.match(news(),/Microsoft review/);
 state.theme.lang='ru';assert.match(play(),/Временно недоступно/);
 console.log('Language switching, news and launch restriction OK');
+
+state.st={settings:{ram_mb:4096,java_path:'',cf_api_key:''},version:'test',data_dir:'test'};
+context.loc=s=>s;
+vm.runInContext(section('const SET_TABS =', '\n/* ====================== сеть:'),context);
+const settings=()=>vm.runInContext('settingsHTML()',context);
+state.theme.lang='en'; state.setTab='game'; assert.match(settings(),/Privacy policy/);
+for (const tab of ['accounts','data','about']) {state.setTab=tab;assert.doesNotMatch(settings(),/Privacy policy/);}
+assert.match(source,/tr\("Журнал","Console"\)/);
+assert.match(source,/tr\("Сборки","Modpacks"\)/);
+assert.doesNotMatch(source,/Do you have the latest version\?/);
+assert.match(source,/inp\.value\.trim\(\) !== tr\('УДАЛИТЬ', 'DELETE'\)/);
+assert.match(source,/confirm: 'УДАЛИТЬ'/);
+console.log('English terminology and privacy settings OK');
