@@ -1,72 +1,67 @@
-<div align="center">
-
 # ATL Launcher
 
-**Лаунчер Minecraft для игры с друзьями.**
-Один файл, без установщика. Java, моды и сборки лаунчер берёт на себя.
+[English](#english) · [Русский](#русский)
 
-[**Скачать для Windows**](https://github.com/Kingo0off/ATL-Launcher/releases/latest/download/ATL-Launcher.exe) · [Все версии](https://github.com/Kingo0off/ATL-Launcher/releases) · [Что нового](https://github.com/Kingo0off/ATL-Launcher/releases)
+## English
 
-</div>
+ATL Launcher is a Minecraft launcher for Windows, with separate instances, mod discovery and tools for playing with friends.
 
-## Что умеет
+> **Temporary restrictions:** We are preparing the launcher for Microsoft authentication review. Signing in through Ely.by and launching Minecraft instances are temporarily disabled. Existing accounts, instances, mods and worlds are preserved. Microsoft sign-in is being prepared and may not yet be available to everyone. The launcher's English interface is still in development.
 
-- **Сборки.** Выбираешь версию Minecraft и загрузчик (Fabric, Quilt, Forge, NeoForge) и нажимаешь «Играть». Для каждой сборки свои моды, миры и настройки. Сборки можно копировать, экспортировать и импортировать.
-- **Java ставится сама.** Ничего скачивать и настраивать вручную не нужно.
-- **Моды, ресурспаки, шейдеры и готовые сборки.** Поиск по Modrinth и CurseForge прямо в лаунчере: описания, скриншоты, список версий, теги, страницы и выбор, сколько показывать за раз. Обязательные зависимости ставятся автоматически, а о новых версиях модов лаунчер сообщает.
-- **Игра с друзьями.** Вкладка «Сеть»: один создаёт комнату, остальные заходят по коду. Свой сервер и «белый» IP не нужны.
-- **Аккаунты.** Вход через Microsoft и Ely.by (с двухфакторной защитой). Пароль лаунчер не видит: вход происходит на странице Microsoft или Ely.by.
-- **Снимки экрана** из всех сборок в одном месте и **скины**.
-- **Обновления в один клик.** Лаунчер сам проверяет новую версию, а во вкладке «Новости» видно, что изменилось.
-- **Оформление.** Больше десятка стилей: Windows XP, Windows 98, Aero, Терминал, Майнкрафт, Game Boy, Киберпанк, Вейпорвейв, Газета, Тетрадь и цветовые темы. У каждого стиля свои звуки интерфейса, их можно выключить.
+### Features
 
-## Установка
+- Create and manage separate Minecraft instances; import and export packs.
+- Choose Fabric, Quilt, Forge or NeoForge. The launcher can download the required Java runtime.
+- Browse mods, resource packs, shaders and modpacks from Modrinth and CurseForge. Required dependencies can be installed automatically.
+- Arrange multiplayer sessions using a room code when game launching is available.
+- Customize colors, interface styles, sounds and seasonal decorations.
+- View screenshots and update the launcher from its settings.
 
-1. Скачай `ATL-Launcher.exe` по кнопке выше.
-2. Запусти файл. Устанавливать ничего не нужно.
-3. Нажми на аватар внизу слева и добавь аккаунт.
-4. «Новая сборка» → выбери версию и загрузчик → «Играть». Первый запуск идёт дольше: качаются Java и файлы игры.
+### Getting started
 
-**Требования:** Windows 10 или 11. Нужен WebView2: в Windows 11 он уже есть, а если его нет, лаунчер откроет страницу загрузки.
+1. Download [ATL-Launcher.exe](https://github.com/Kingo0off/ATL-Launcher/releases/latest/download/ATL-Launcher.exe) and run it.
+2. Add a Microsoft account using the account button.
+3. Create or import an instance. Launching the game is temporarily unavailable during the review.
 
-**Предупреждение Windows.** Файл пока не подписан сертификатом разработчика, поэтому SmartScreen может написать «Система Windows защитила ваш компьютер». Нажми «Подробнее» → «Выполнить в любом случае».
+Windows 10 or 11 and WebView2 are required. The executable is not currently signed, so Windows SmartScreen may show a warning.
 
-## Игра с друзьями
+### Data and support
 
-1. Все ставят одну и ту же версию лаунчера и одинаковую сборку (можно передать сборку файлом через экспорт и импорт).
-2. Хост запускает игру, открывает мир и во вкладке «Сеть» создаёт комнату.
-3. Остальные вводят код комнаты, и подключение появляется у них в списке серверов.
+Instances and worlds are stored in `%APPDATA%\ATL Launcher`. Do not share `accounts.json`: it contains authentication tokens. Some CurseForge projects must be downloaded from their website if their authors prohibit third-party downloads.
 
-Если подключиться не получается, проверь, что у всех последняя версия, и пришли текст ошибки в [Issues](https://github.com/Kingo0off/ATL-Launcher/issues).
+Report issues at [GitHub Issues](https://github.com/Kingo0off/ATL-Launcher/issues). Microsoft authentication and live-service behavior still require verification.
 
-## Вопросы
+## Русский
 
-**Нужна ли лицензия Minecraft?** Для игры на лицензионных серверах нужна Minecraft: Java Edition. Аккаунты Ely.by заходят на серверы с authlib-injector `ely.by` или с `online-mode=false`.
+ATL Launcher — лаунчер Minecraft для Windows с отдельными сборками, каталогом модов и инструментами для игры с друзьями.
 
-**Где хранятся мои сборки и миры?** В `%APPDATA%\ATL Launcher`. Открыть папку можно через «Настройки → Данные». Там же лежат `launcher.log` и `crash.log`. Токены входа в `accounts.json` хранятся открытым текстом, поэтому никому не пересылай этот файл.
+> **Временные ограничения:** мы готовим лаунчер к проверке для работы со входом Microsoft. Вход через Ely.by и запуск сборок Minecraft временно отключены. Сохранённые аккаунты, сборки, моды и миры остаются на месте. Вход Microsoft подготавливается и может быть доступен пока не всем. Английский интерфейс лаунчера ещё разрабатывается.
 
-**Как обновиться?** «Настройки → Обновления» → «Проверить» → «Обновить и перезапустить».
+### Возможности
 
-**Как удалить лаунчер?** Удали `ATL-Launcher.exe`. Чтобы стереть и данные, в настройках есть кнопка «Опасная зона» (она удаляет сборки, миры и аккаунты) или удали папку `%APPDATA%\ATL Launcher`.
+- Создание и управление отдельными сборками, импорт и экспорт.
+- Выбор Fabric, Quilt, Forge или NeoForge. Лаунчер может скачать подходящую Java.
+- Каталоги модов, ресурспаков, шейдеров и сборок Modrinth и CurseForge. Обязательные зависимости могут устанавливаться автоматически.
+- Комнаты с кодом для игры с друзьями, когда запуск игры доступен.
+- Настройка цветов, стилей интерфейса, звуков и сезонных украшений.
+- Просмотр снимков экрана и обновление лаунчера через настройки.
 
-**Мод нельзя скачать, кнопка «Скачать на сайте».** Некоторые авторы на CurseForge запрещают скачивание сторонними лаунчерами. Лаунчер это не обходит и открывает страницу мода.
+### Как начать
 
-**Остались вопросы по CurseForge?** Лаунчер использует встроенный ключ. Если лимит исчерпан, можно вставить свой бесплатный ключ с [console.curseforge.com](https://console.curseforge.com/) в «Настройках».
+1. Скачай [ATL-Launcher.exe](https://github.com/Kingo0off/ATL-Launcher/releases/latest/download/ATL-Launcher.exe) и запусти файл.
+2. Добавь аккаунт Microsoft через кнопку аккаунта.
+3. Создай или импортируй сборку. Запуск игры временно недоступен на период проверки.
 
-## Безопасность
+Нужны Windows 10 или 11 и WebView2. Файл пока не подписан сертификатом, поэтому Windows SmartScreen может показать предупреждение.
 
-- Интерфейс работает через локальный сервер только на `127.0.0.1` со случайным адресом, снаружи он недоступен.
-- Вход в Microsoft использует OAuth 2.0 с PKCE, лаунчер не видит пароль.
-- Файлы проверяются по контрольным суммам, пути в архивах проверяются на выход за папку, сборки `.mrpack` качаются только с доверенных сайтов.
+### Данные и поддержка
 
-## Что пока не проверено
+Сборки и миры хранятся в `%APPDATA%\ATL Launcher`. Не отправляй никому `accounts.json`: в нём находятся токены входа. Некоторые проекты CurseForge необходимо скачивать с сайта автора, если он запретил загрузку сторонними лаунчерами.
 
-Лаунчер в разработке, и не всё проверено на живых серверах. Хорошо работают запуск игры, списки версий, Ely.by и поиск модов. Не до конца проверены вход и скины Microsoft (нужно одобрение Mojang для приложения), установка Forge и NeoForge и импорт сборок Prism. Если что-то не работает, напиши об этом в [Issues](https://github.com/Kingo0off/ATL-Launcher/issues).
-
-## Для разработчиков
-
-`core/` — логика и локальный сервер (Rust, тесты в `core/tests`), `src-tauri/` — окно на Tauri и WebView2, `ui/` — интерфейс (HTML/JS), `docs/` — сайт для GitHub Pages. Сборка идёт через GitHub Actions: каждый коммит в `main`, затрагивающий код, собирает `ATL-Launcher.exe` и выпускает релиз, а описание релиза берётся из сообщения коммита. Чтобы вход Microsoft работал у всех без ввода своего Client ID, задай переменную репозитория `FL_MS_CLIENT_ID`.
+Об ошибках можно сообщить в [GitHub Issues](https://github.com/Kingo0off/ATL-Launcher/issues). Вход Microsoft и работа с живыми сервисами ещё требуют проверки.
 
 ---
 
-ATL Launcher не связан с Mojang, Microsoft, Modrinth и CurseForge. Minecraft является товарным знаком Mojang AB.
+ATL Launcher is an independent project and is not affiliated with Mojang, Microsoft, Modrinth or CurseForge. Minecraft is a trademark of Mojang AB.
+
+ATL Launcher — независимый проект, не связанный с Mojang, Microsoft, Modrinth или CurseForge. Minecraft является товарным знаком Mojang AB.
