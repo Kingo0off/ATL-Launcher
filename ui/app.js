@@ -432,8 +432,8 @@ function playBtn(it, size = '') {
   const k = esc(it.key);
   if (it.phase === 'running') return `<button class="btn stop ${size}" data-act="stop" data-key="${k}">${ic('stop')} Остановить</button>`;
   if (it.phase === 'preparing') return `<button class="btn play ${size}" disabled><span class="spin"></span> Подготовка…</button>`;
-  const label = 'Играть';
-  return `<button class="btn play ${size}" data-act="play" data-key="${k}">${ic('play')} ${label}</button>`;
+  const label = 'Временно недоступно';
+  return `<button class="btn play ${size}" disabled title="Запуск временно приостановлен">${ic('play')} ${label}</button>`;
 }
 
 /* ====================== рейка ====================== */
@@ -492,8 +492,8 @@ function gridHTML() {
 }
 function heroHTML() {
   if (!curAccount()) {
-    return `<section class="onboard"><div><h2>Начни с аккаунта</h2><p>Войди через Ely.by — после этого любую сборку можно запускать одной кнопкой.</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ely-login">Войти через Ely.by</button></div></section>`;
+    return `<section class="onboard"><div><h2>Начни с аккаунта</h2><p>Войди через Microsoft. Запуск сборок временно приостановлен на время проверки.</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">Войти через Microsoft</button></div></section>`;
   }
   if (S.lib.q) return '';
   const it = [...S.st.instances].filter(i => i.last_played).sort((a, b) => b.last_played - a.last_played)[0];
@@ -1301,7 +1301,7 @@ async function loadNews(force) {
   if (route().name === 'news') { drawNews(); markNewsSeen(); } else renderRail(route());
 }
 function newsDate(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return ''; return `${+m[3]} ${['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'][+m[2] - 1]} ${m[1]}`; }
-function newsHTML() { return `<div class="page"><div class="page-head"><div><h1>Новости</h1><p class="sub">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class="head-actions"><button class="btn" data-act="news-reload">${ic('refresh', 15)} Обновить</button></div></div><div id="news-list"></div></div>`; }
+function newsHTML() { return `<div class="page"><div class="page-head"><div><h1>Новости</h1><p class="sub">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class="head-actions"><button class="btn" data-act="news-reload">${ic('refresh', 15)} Обновить</button></div></div><article class="panel" style="border:2px solid var(--accent);padding:24px;margin:20px 0"><h2 class="sec" style="font-size:24px">Важное объявление: проверка Microsoft</h2><p style="font-size:18px;line-height:1.6">Мы готовим ATL Launcher к проверке для работы со входом Microsoft. На время проверки вход через Ely.by и запуск сборок временно недоступны. Сохранённые аккаунты, сборки, моды и миры не удаляются. После завершения проверки мы сообщим о дальнейших изменениях здесь, в новостях.</p></article><div id="news-list"></div></div>`; }
 function drawNews() {
   const box = $('#news-list'), N = S.news; if (!box || !N) return;
   if (N.loading && !N.list) { box.innerHTML = '<div class="empty"><span class="spin"></span><p style="margin-top:12px">Загружаю новости…</p></div>'; return; }
@@ -1740,7 +1740,7 @@ function acctMenu(anchor) {
       <button class="who" data-act="acct-select" data-uuid="${esc(a.uuid)}"><b>${esc(a.name)}</b><small>${a.type === 'ely' ? 'Ely.by' : 'Microsoft'}</small></button>
       ${sel && a.uuid === sel.uuid ? `<span class="tick">${ic('check', 16)}</span>` : ''}
       <button class="btn ghost sq sm" data-act="acct-remove" data-uuid="${esc(a.uuid)}" data-type="${a.type}" title="Убрать аккаунт">${ic('x', 15)}</button></div>`).join('')}
-    ${accs.length ? '<hr>' : ''}<button class="item" data-act="ely-login">${ic('plus', 16)} Добавить Ely.by</button>`, { up: true });
+    ${accs.length ? '<hr>' : ''}<button class="item" data-act="ms-login">${ic('plus', 16)} Добавить Microsoft</button>`, { up: true });
   hydrateAvatars(pop);
 }
 function elyLogin() {
