@@ -71,6 +71,11 @@ pub fn clean_theme(v: &Value) -> Result<Value, String> {
                 }
                 out.insert(k.clone(), json!(t));
             }
+            "lang" => {
+                let t = val.as_str().ok_or("Language must be a string")?;
+                if !matches!(t, "ru" | "en") { return Err("Unknown language".into()); }
+                out.insert(k.clone(), json!(t));
+            }
             "sound" => {
                 let t = val.as_str().ok_or("Звук должен быть строкой")?;
                 if !matches!(t, "on" | "off") {

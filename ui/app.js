@@ -432,8 +432,8 @@ function playBtn(it, size = '') {
   const k = esc(it.key);
   if (it.phase === 'running') return `<button class="btn stop ${size}" data-act="stop" data-key="${k}">${ic('stop')} Остановить</button>`;
   if (it.phase === 'preparing') return `<button class="btn play ${size}" disabled><span class="spin"></span> Подготовка…</button>`;
-  const label = 'Временно недоступно';
-  return `<button class="btn play ${size}" disabled title="Запуск временно приостановлен">${ic('play')} ${label}</button>`;
+  const label = tr('Временно недоступно', 'Temporarily unavailable');
+  return `<button class="btn play ${size}" disabled title="${tr('Запуск временно приостановлен', 'Launching is temporarily paused')}">${ic('play')} ${label}</button>`;
 }
 
 /* ====================== рейка ====================== */
@@ -442,13 +442,13 @@ function renderRail(r) {
   const running = S.st.instances.some(i => i.phase === 'running' || i.phase === 'preparing');
   const item = (name, icon, label, on) => `<button class="rail-btn ${on ? 'on' : ''}" data-act="nav" data-to="${name}" title="${label}">${ic(icon, 22)}<span>${label}</span>${name === 'library' && running ? '<i class="dot run" title="Игра запущена"></i>' : name === 'news' && newsUnread() ? '<i class="dot" title="Есть новости"></i>' : name === 'settings' && S.upd && S.upd.available ? '<i class="dot" title="Есть обновление"></i>' : ''}</button>`;
   $('#rail').innerHTML = `${LOGO}
-    ${item('library', 'grid', 'Библиотека', r.name === 'library' || r.name === 'i')}
-    ${item('discover', 'compass', 'Обзор', r.name === 'discover')}
-    ${item('shots', 'image', 'Снимки', r.name === 'shots')}
-    ${item('skins', 'shirt', 'Скины', r.name === 'skins').replace('</button>', '<i class="soon-tag">скоро</i></button>')}
-    ${item('network', 'globe', 'Сеть', r.name === 'network')}
-    ${item('news', 'news', 'Новости', r.name === 'news')}
-    ${item('settings', 'sliders', 'Настройки', r.name === 'settings')}
+    ${item('library', 'grid', tr('Библиотека', 'Library'), r.name === 'library' || r.name === 'i')}
+    ${item('discover', 'compass', tr('Обзор', 'Discover'), r.name === 'discover')}
+    ${item('shots', 'image', tr('Снимки', 'Screenshots'), r.name === 'shots')}
+    ${item('skins', 'shirt', tr('Скины', 'Skins'), r.name === 'skins').replace('</button>', '<i class="soon-tag">скоро</i></button>')}
+    ${item('network', 'globe', tr('Сеть', 'Network'), r.name === 'network')}
+    ${item('news', 'news', tr('Новости', 'News'), r.name === 'news')}
+    ${item('settings', 'sliders', tr('Настройки', 'Settings'), r.name === 'settings')}
     <div class="grow"></div>
     <button class="rail-btn support" data-act="open-url" data-url="https://boosty.to/kingo0offf" title="Поддержать проект на Boosty">${ic('heart', 22)}<span>Поддержать</span></button>
     <button class="acct-btn ${acc ? '' : 'no-acct'}" data-act="acct-menu" title="${acc ? esc(acc.name) : 'Добавить аккаунт'}">${acc ? avatar(acc) : ic('user', 22)}</button>`;
@@ -487,13 +487,13 @@ function gridHTML() {
     return `<div class="empty">${art('empty-state')}<h3>Здесь появятся твои сборки</h3><p>Создай первую или импортируй готовую с Modrinth.</p>
       <div style="margin-top:18px;display:flex;gap:10px;justify-content:center"><button class="btn primary" data-act="create">${ic('plus')} Новая сборка</button><button class="btn" data-act="nav" data-to="discover">${ic('compass')} Найти сборку</button></div></div>`;
   }
-  if (!a.length) return `<div class="empty"><h3>Ничего не нашлось</h3><p>Попробуй другой запрос или смени фильтр.</p></div>`;
+  if (!a.length) return `<div class="empty"><h3>${tr("Ничего не нашлось","No results")}</h3><p>${tr("Попробуй другой запрос или смени фильтр.","Try a different search or filter.")}</p></div>`;
   return `<div class="grid">${a.map(cardHTML).join('')}${!S.lib.q ? `<button class="card new-card" data-act="create">${ic('plus', 26)}Новая сборка</button>` : ''}</div>`;
 }
 function heroHTML() {
   if (!curAccount()) {
-    return `<section class="onboard"><div><h2>Начни с аккаунта</h2><p>Войди через Microsoft. Запуск сборок временно приостановлен на время проверки.</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">Войти через Microsoft</button></div></section>`;
+    return `<section class="onboard"><div><h2>${tr("Начни с аккаунта","Get started with an account")}</h2><p>${tr("Войди через Microsoft. Запуск сборок временно приостановлен на время проверки.","Sign in with Microsoft. Launching instances is temporarily paused during the review.")}</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${tr("Войти через Microsoft","Sign in with Microsoft")}</button></div></section>`;
   }
   if (S.lib.q) return '';
   const it = [...S.st.instances].filter(i => i.last_played).sort((a, b) => b.last_played - a.last_played)[0];
@@ -506,7 +506,7 @@ function libraryHTML() {
   return `<div class="page"><div class="page-head"><div><h1>Библиотека</h1><p class="sub">${n ? `${n} ${plural(n, 'сборка', 'сборки', 'сборок')}` : 'Пока пусто'}</p></div>
     <div class="head-actions"><button class="btn" data-act="import">${ic('download')} Импорт</button><button class="btn primary" data-act="create">${ic('plus')} Новая сборка</button></div></div>
     <div id="hero">${heroHTML()}</div>
-    <div class="toolbar"><div class="search">${ic('search', 16)}<input type="search" id="lib-q" placeholder="Поиск по сборкам" value="${esc(S.lib.q)}" autocomplete="off"></div>
+    <div class="toolbar"><div class="search">${ic('search', 16)}<input type="search" id="lib-q" placeholder="${tr("Поиск по сборкам","Search instances")}" value="${esc(S.lib.q)}" autocomplete="off"></div>
       <select id="lib-sort" aria-label="Сортировка">${[['recent', 'Недавние'], ['name', 'По имени'], ['time', 'По времени игры']].map(([k, t]) => `<option value="${k}" ${S.lib.sort === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div id="grid">${gridHTML()}</div></div>`;
 }
@@ -594,7 +594,7 @@ function drawMods() {
     box.innerHTML = `<div class="empty">${art('no-mods')}<h3>Модов пока нет</h3><p>${M.readonly ? 'В этой сборке нет модов.' : 'Перетащи сюда .jar-файлы или найди моды на вкладке «Добавить».'}</p></div>`;
     return;
   }
-  if (!rows.length) { box.innerHTML = '<div class="empty"><h3>Ничего не нашлось</h3></div>'; return; }
+  if (!rows.length) { box.innerHTML = `<div class="empty"><h3>${tr("Ничего не нашлось","No results")}</h3></div>`; return; }
   box.innerHTML = rows.map(m => {
     const icon = m.icon ? `<img src="api/modicon?key=${enc(M.key)}&file=${enc(m.file)}" alt="" data-seed="${esc(m.name)}">`
       : m.icon_url ? `<img src="${esc(m.icon_url)}" alt="" loading="lazy" data-seed="${esc(m.name)}">` : art(m.name);
@@ -1301,7 +1301,7 @@ async function loadNews(force) {
   if (route().name === 'news') { drawNews(); markNewsSeen(); } else renderRail(route());
 }
 function newsDate(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return ''; return `${+m[3]} ${['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'][+m[2] - 1]} ${m[1]}`; }
-function newsHTML() { return `<div class="page"><div class="page-head"><div><h1>Новости</h1><p class="sub">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class="head-actions"><button class="btn" data-act="news-reload">${ic('refresh', 15)} Обновить</button></div></div><article class="panel" style="border:2px solid var(--accent);padding:24px;margin:20px 0"><h2 class="sec" style="font-size:24px">Важное объявление: проверка Microsoft</h2><p style="font-size:18px;line-height:1.6">Мы готовим ATL Launcher к проверке для работы со входом Microsoft. На время проверки вход через Ely.by и запуск сборок временно недоступны. Сохранённые аккаунты, сборки, моды и миры не удаляются. После завершения проверки мы сообщим о дальнейших изменениях здесь, в новостях.</p></article><div id="news-list"></div></div>`; }
+function newsHTML() { return `<div class="page"><div class="page-head"><div><h1>Новости</h1><p class="sub">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class="head-actions"><button class="btn" data-act="news-reload">${ic('refresh', 15)} Обновить</button></div></div><article class="panel" style="border:2px solid var(--accent);padding:24px;margin:20px 0"><h2 class="sec" style="font-size:24px">${tr("Важное объявление: проверка Microsoft","Important announcement: Microsoft review")}</h2><p style="font-size:18px;line-height:1.6">${tr("Мы готовим ATL Launcher к проверке для работы со входом Microsoft. На время проверки вход через Ely.by и запуск сборок временно недоступны. Сохранённые аккаунты, сборки, моды и миры не удаляются. После завершения проверки мы сообщим о дальнейших изменениях здесь, в новостях.","We are preparing ATL Launcher for Microsoft authentication review. Ely.by sign-in and launching instances are temporarily unavailable during the review. Your saved accounts, instances, mods and worlds will not be deleted. We will post updates here once the review is complete.")}</p></article><div id="news-list"></div></div>`; }
 function drawNews() {
   const box = $('#news-list'), N = S.news; if (!box || !N) return;
   if (N.loading && !N.list) { box.innerHTML = '<div class="empty"><span class="spin"></span><p style="margin-top:12px">Загружаю новости…</p></div>'; return; }
@@ -1629,7 +1629,8 @@ function applyFx(t) {
   if (FX.still) { FX.t = 3; fxFrame(performance.now()); } else FX.raf = requestAnimationFrame(fxLoop);
 }
 
-const KEEP_KEYS = ['event', 'sound', 'news_seen', 'br_limit'];
+const tr = (ru, en) => (S.theme?.lang === 'en' ? en : ru);
+const KEEP_KEYS = ['lang', 'event', 'sound', 'news_seen', 'br_limit'];
 const fxKeep = () => { const t = S.theme || {}, o = {}; KEEP_KEYS.forEach(k => { if (t[k]) o[k] = t[k]; }); return o; };
 const saveThemeSoon = debounce(() => {
   api('settings.set', { theme: S.theme || {} }).then(d => { S.st.settings = d.settings; }).catch(e => toast(e.message, 'error'));
@@ -1643,7 +1644,7 @@ function settingsHTML() {
   const f = (id, label, val, hint = '', type = 'text', ph = '') => `<label class="fld"><span>${label}</span><input type="${type}" id="${id}" value="${esc(val)}" placeholder="${esc(ph)}">${hint ? `<small>${hint}</small>` : ''}</label>`;
   let body = '';
   if (tab === 'game') {
-    body = `<section class="panel"><h2 class="sec">Игра</h2>${f('st-ram', 'Память по умолчанию, МБ', s.ram_mb, 'Можно переопределить в настройках каждой сборки.', 'number')}
+    body = `<section class="panel"><h2 class="sec">${tr('Язык','Language')}</h2><label class="fld"><span>${tr('Язык интерфейса','Interface language')}</span><select id="launcher-language"><option value="ru" ${(S.theme?.lang || 'ru') === 'ru' ? 'selected' : ''}>Русский</option><option value="en" ${S.theme?.lang === 'en' ? 'selected' : ''}>English</option></select></label></section><section class="panel"><h2 class="sec">${tr('Игра','Game')}</h2>${f('st-ram', 'Память по умолчанию, МБ', s.ram_mb, 'Можно переопределить в настройках каждой сборки.', 'number')}
       ${f('st-java', 'Путь к Java', s.java_path, 'Оставь пустым — лаунчер сам скачает нужную Java.', 'text', 'Автоматически')}</section>`;
   } else if (tab === 'accounts') {
     body = `<section class="panel"><h2 class="sec">CurseForge</h2>${f('st-cf', 'Свой ключ API CurseForge', s.cf_api_key || '', 'Необязательно. Если ключ уже встроен в лаунчер, оставь поле пустым. Свой бесплатный ключ: console.curseforge.com → API keys.', 'text')}</section>`;
@@ -2092,7 +2093,8 @@ document.addEventListener('input', e => {
 const debouncedBr = debounce(v => { if (S.br) { S.br.q = v.trim(); brSearch(true); } }, 350);
 document.addEventListener('change', e => {
   const id = e.target.id;
-  if (id === 'lib-sort') { S.lib.sort = e.target.value; $('#grid').innerHTML = gridHTML(); }
+  if (id === 'launcher-language') { setTheme({ ...(S.theme || {}), lang: e.target.value }); render({hard:true}); }
+  else if (id === 'lib-sort') { S.lib.sort = e.target.value; $('#grid').innerHTML = gridHTML(); }
   else if (id === 'shots-filter') { S.shots.filter = e.target.value; drawShots(); }
   else if (id === 'skin-acc') { S.sk.uuid = e.target.value; loadSkins(true); }
   else if (S.br && id === 'br-sort') { S.br.sort = e.target.value; brSearch(true); }
