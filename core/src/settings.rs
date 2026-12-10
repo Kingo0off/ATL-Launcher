@@ -5,7 +5,7 @@ use std::path::Path;
 pub const PUBLIC: [&str; 6] = ["theme", "server_url", "cf_api_key", "ram_mb", "java_path", "site_dir"];
 
 /// Одобренный Mojang публичный идентификатор приложения ATL Launcher.
-pub const MS_CLIENT_ID: &str = "43dcb765-4792-4082-93f6-3fcbedf13027";
+pub const MS_CLIENT_ID: &str = "c95a6862-21d4-4f6e-a632-b6ce8e0627de";
 
 /// Ключ API CurseForge, вшитый при сборке (переменная FL_CF_API_KEY). Свой ключ из настроек важнее.
 pub const BUILTIN_CF_KEY: &str = match option_env!("FL_CF_API_KEY") {
