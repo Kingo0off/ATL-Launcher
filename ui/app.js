@@ -432,8 +432,7 @@ function playBtn(it, size = '') {
   const k = esc(it.key);
   if (it.phase === 'running') return `<button class="btn stop ${size}" data-act="stop" data-key="${k}">${ic('stop')}${tr(" Остановить</button>"," Stop</button>")}`;
   if (it.phase === 'preparing') return `<button class="btn play ${size}${tr("\" disabled><span class=\"spin\"></span> Подготовка…</button>","\" disabled><span class=\"spin\"></span> Preparation…</button>")}`;
-  const label = tr('Временно недоступно', 'Temporarily unavailable');
-  return `<button class="btn play ${size}" disabled title="${tr('Запуск временно приостановлен', 'Launching is temporarily paused')}">${ic('play')} ${label}</button>`;
+  return `<button class="btn play ${size}" data-act="play" data-key="${k}">${ic('play')} ${tr('Играть', 'Play')}</button>`;
 }
 
 /* ====================== рейка ====================== */
@@ -473,7 +472,7 @@ function cardHTML(it) {
   const meta = fmtAgo(it.last_played);
   const btn = running
     ? `<button class="card-play stop always" data-act="stop" data-key="${k}${tr("\" title=\"Остановить\">","\" title=\"Stop\">")}${ic('stop', 18)}</button>`
-    : prep ? '' : `${tr("<button class=\"card-play\" disabled title=\"Запуск временно приостановлен\">","<button class=\"card-play\" disabled title=\"The launch is temporarily suspended\">")}${ic('play', 20)}</button>`;
+    : prep ? '' : `<button class="card-play" data-act="play" data-key="${k}" title="${tr('Играть', 'Play')}">${ic('play', 20)}</button>`;
   return `<article class="card" style="${iconVars(it)}" data-act="open" data-key="${k}" tabindex="0" role="link" aria-label="${esc(it.name)}">
     <div class="card-art">${iconArt(it)}${tag}${live}${btn}</div>
     <div class="card-body"><h3 title="${esc(it.name)}">${esc(it.name)}</h3>${chips(it)}<div class="meta">${ic('clock', 13)}${esc(meta)}</div></div></article>`;
@@ -488,7 +487,7 @@ function gridHTML() {
 }
 function heroHTML() {
   if (!curAccount()) {
-    return `<section class="onboard"><div><h2>${tr("Начни с аккаунта","Get started with an account")}</h2><p>${tr("Войди через Microsoft. Запуск сборок временно приостановлен на время проверки.","Sign in with Microsoft. Launching instances is temporarily paused during the review.")}</p></div>
+    return `<section class="onboard"><div><h2>${tr("Начни с аккаунта","Get started with an account")}</h2><p>${tr("Войди через Microsoft, чтобы запускать свои сборки.","Sign in with Microsoft to play your instances.")}</p></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${tr("Войти через Microsoft","Sign in with Microsoft")}</button></div></section>`;
   }
   if (S.lib.q) return '';
@@ -1244,7 +1243,7 @@ async function loadNews(force) {
   if (route().name === 'news') { drawNews(); markNewsSeen(); } else renderRail(route());
 }
 function newsDate(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return ''; return `${+m[3]} ${[tr("января","January"), tr("февраля","February"), tr("марта","March"), tr("апреля","April"), tr("мая","May"), tr("июня","June"), tr("июля","July"), tr("августа","August"), tr("сентября","September"), tr("октября","October"), tr("ноября","November"), tr("декабря","December")][+m[2] - 1]} ${m[1]}`; }
-function newsHTML() { return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Новости</h1><p class=\"sub\">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">","<div class=\"page\"><div class=\"page-head\"><div><h1>News</h1><p class=\"sub\">What's new in ATL Launcher: changes in each version</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">")}${ic('refresh', 15)}${tr(" Обновить</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">"," Update</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">")}${tr("Важное объявление: проверка Microsoft","Important announcement: Microsoft review")}</h2><p style="font-size:18px;line-height:1.6">${tr("Мы готовим ATL Launcher к проверке для работы со входом Microsoft. На время проверки вход через Ely.by и запуск сборок временно недоступны. Сохранённые аккаунты, сборки, моды и миры не удаляются. После завершения проверки мы сообщим о дальнейших изменениях здесь, в новостях.","We are preparing ATL Launcher for Microsoft authentication review. Ely.by sign-in and launching instances are temporarily unavailable during the review. Your saved accounts, instances, mods and worlds will not be deleted. We will post updates here once the review is complete.")}</p></article><div id="news-list"></div></div>`; }
+function newsHTML() { return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Новости</h1><p class=\"sub\">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">","<div class=\"page\"><div class=\"page-head\"><div><h1>News</h1><p class=\"sub\">What's new in ATL Launcher: changes in each version</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">")}${ic('refresh', 15)}${tr(" Обновить</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">"," Update</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">")}${tr("Вход через Microsoft доступен","Microsoft sign-in is available")}</h2><p style="font-size:18px;line-height:1.6">${tr("Mojang одобрили приложение ATL Launcher. Войди через Microsoft, чтобы запускать Minecraft. Твои сохранённые сборки и миры останутся на месте. Вход через Ely.by пока недоступен.","Mojang has approved ATL Launcher. Sign in with Microsoft to play Minecraft. Your saved instances and worlds remain available. Ely.by sign-in is still unavailable.")}</p></article><div id="news-list"></div></div>`; }
 function drawNews() {
   const box = $('#news-list'), N = S.news; if (!box || !N) return;
   if (N.loading && !N.list) { box.innerHTML = tr("<div class=\"empty\"><span class=\"spin\"></span><p style=\"margin-top:12px\">Загружаю новости…</p></div>","<div class=\"empty\"><span class=\"spin\"></span><p style=\"margin-top:12px\">Loading news...</p></div>"); return; }

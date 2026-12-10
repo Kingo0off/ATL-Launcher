@@ -581,6 +581,10 @@ impl Api {
     }
 
     fn play(&self, key: &str) -> ApiResult {
+        let account = self.current_account().ok_or("Сначала войди через Microsoft (значок аккаунта внизу слева).")?;
+        if account["type"] != "ms" {
+            return Err("Для запуска войди через Microsoft. Аккаунты Ely.by пока недоступны.".into());
+        }
         let r = self.local_ref(key)?;
         let task = {
             let mut tasks = self.run.tasks.lock().map_err(|_| "внутренняя ошибка")?;
@@ -589,12 +593,10 @@ impl Api {
                     return Err("Эта сборка уже запущена".into());
                 }
             }
-            let acc = self.current_account().ok_or("Сначала добавь аккаунт: Ely.by или Microsoft (значок внизу слева)")?;
             let t = Arc::new(RunTask::new());
             tasks.insert(key.to_string(), t.clone());
-            (t, acc)
+            t
         };
-        let (task, account) = task;
         let s = self.settings.lock().map_err(|_| "внутренняя ошибка")?.clone();
         let ram = r.inst["ram_mb"].as_i64().filter(|x| *x > 0).or(s.get("ram_mb").and_then(|v| v.as_i64())).unwrap_or(4096);
         let spec = crate::launch::RunSpec {
@@ -742,7 +744,7 @@ impl Api {
                 };
                 Ok(json!({"tasks": tasks, "progress": progress, "notice": nid, "notices": notes}))
             }
-            "play" => Err("Запуск сборок временно приостановлен на время проверки Microsoft. Сборки и миры сохранены.".into()),
+            "play" => self.play(pstr(p, "key")?),
             "stop" => {
                 if let Some(t) = self.run.tasks.lock().ok().and_then(|t| t.get(pstr(p, "key").unwrap_or("")).cloned()) {
                     if t.phase() == "running" {
@@ -786,7 +788,7 @@ impl Api {
                 accounts::remove(&self.dir, pstr(p, "uuid")?, popt(p, "type")).map_err(|e| e.to_string())?;
                 Ok(json!({}))
             }
-            "accounts.ely_login" => Err("Вход через Ely.by временно недоступен на время проверки Microsoft. Сохранённые аккаунты, сборки и миры не удаляются.".into()),
+            "accounts.ely_login" => Err("Вход через Ely.by пока недоступен. Войди через Microsoft.".into()),
             "accounts.ms_start" => self.ms_start(popt(p, "mode")),
             "accounts.ms_status" => Ok(self
                 .ms_flow
@@ -1301,14 +1303,23 @@ mod poll_cursor_tests {
 }
 
 #[cfg(test)]
-mod review_restriction_tests {
+mod microsoft_launch_tests {
     use super::*;
     #[test]
-    fn launch_and_ely_login_are_blocked_before_starting_any_task() {
-        let dir = std::env::temp_dir().join(format!("atl-review-test-{}", std::process::id()));
-        let api = Api::new(dir);
-        assert!(api.call("play", &json!({"key":"local:test"})).is_err());
+    fn launch_requires_microsoft_and_routes_to_instance_validation() {
+        let dir = std::env::temp_dir().join(format!("atl-ms-launch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let api = Api::new(dir.clone());
+        let no_account = api.call("play", &json!({"key":"local:missing"})).unwrap_err().to_string();
+        assert!(no_account.contains("Microsoft"));
+        accounts::save(&dir, &[json!({"type":"ely", "uuid":"one", "name":"Test"})]).unwrap();
+        let ely = api.call("play", &json!({"key":"local:missing"})).unwrap_err().to_string();
+        assert!(ely.contains("Microsoft"));
+        accounts::save(&dir, &[json!({"type":"ms", "uuid":"two", "name":"Test"})]).unwrap();
+        let missing = api.call("play", &json!({"key":"local:missing"})).unwrap_err().to_string();
+        assert!(missing.contains("Сборка не найдена"));
         assert!(api.run.tasks.lock().unwrap().is_empty());
         assert!(api.call("accounts.ely_login", &json!({"username":"test","password":"test"})).is_err());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

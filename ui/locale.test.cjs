@@ -6,10 +6,10 @@ const context={S:state,esc:s=>String(s),ic:()=>'',console};vm.createContext(cont
 vm.runInContext("const tr = (ru, en) => (S.theme?.lang === 'en' ? en : ru);\n"+section('function playBtn(', '\n/* ====================== рейка')+'\n'+section('function newsHTML()', '\nfunction drawNews()'),context);
 const play=()=>vm.runInContext('playBtn({key:"test",phase:"idle"})',context);
 const news=()=>vm.runInContext('newsHTML()',context);
-assert.match(play(),/Временно недоступно/);assert.match(play(),/disabled/);assert.match(news(),/проверка Microsoft/);
-state.theme.lang='en';assert.match(play(),/Temporarily unavailable/);assert.match(play(),/disabled/);assert.match(news(),/Microsoft review/);
-state.theme.lang='ru';assert.match(play(),/Временно недоступно/);
-console.log('Language switching, news and launch restriction OK');
+assert.match(play(),/Играть/);assert.match(play(),/data-act="play"/);assert.doesNotMatch(play(),/disabled/);assert.match(news(),/Mojang одобрили/);
+state.theme.lang='en';assert.match(play(),/Play/);assert.match(play(),/data-act="play"/);assert.match(news(),/Mojang has approved/);
+state.theme.lang='ru';assert.match(play(),/Играть/);
+console.log('Language switching, news and launch controls OK');
 
 state.st={settings:{ram_mb:4096,java_path:'',cf_api_key:''},version:'test',data_dir:'test'};
 context.loc=s=>s;

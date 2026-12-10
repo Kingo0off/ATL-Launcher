@@ -6,7 +6,7 @@
 
 ATL Launcher is a Minecraft launcher for Windows, with separate instances, mod discovery and tools for playing with friends.
 
-> **Temporary restrictions:** We are preparing the launcher for Microsoft authentication review. Signing in through Ely.by and launching Minecraft instances are temporarily disabled. Existing accounts, instances, mods and worlds are preserved. Microsoft sign-in is being prepared and may not yet be available to everyone.
+> **Microsoft sign-in:** The ATL Launcher app has been approved for Minecraft API access. Sign in with a Microsoft account that has Minecraft: Java Edition. Ely.by sign-in remains unavailable.
 
 ### Features
 
@@ -21,7 +21,7 @@ ATL Launcher is a Minecraft launcher for Windows, with separate instances, mod d
 
 1. Download [ATL-Launcher.exe](https://github.com/Kingo0off/ATL-Launcher/releases/latest/download/ATL-Launcher.exe) and run it.
 2. Add a Microsoft account using the account button.
-3. Create or import an instance. Launching the game is temporarily unavailable during the review.
+3. Create or import an instance and launch it with your Microsoft account.
 
 Windows 10 or 11 and WebView2 are required. The executable is not currently signed, so Windows SmartScreen may show a warning.
 
@@ -35,7 +35,7 @@ Report issues at [GitHub Issues](https://github.com/Kingo0off/ATL-Launcher/issue
 
 ATL Launcher — лаунчер Minecraft для Windows с отдельными сборками, каталогом модов и инструментами для игры с друзьями.
 
-> **Временные ограничения:** мы готовим лаунчер к проверке для работы со входом Microsoft. Вход через Ely.by и запуск сборок Minecraft временно отключены. Сохранённые аккаунты, сборки, моды и миры остаются на месте. Вход Microsoft подготавливается и может быть доступен пока не всем.
+> **Вход через Microsoft:** приложение ATL Launcher одобрено для доступа к API Minecraft. Войди в Microsoft-аккаунт с Minecraft: Java Edition. Вход через Ely.by пока недоступен.
 
 ### Возможности
 
@@ -50,7 +50,7 @@ ATL Launcher — лаунчер Minecraft для Windows с отдельными
 
 1. Скачай [ATL-Launcher.exe](https://github.com/Kingo0off/ATL-Launcher/releases/latest/download/ATL-Launcher.exe) и запусти файл.
 2. Добавь аккаунт Microsoft через кнопку аккаунта.
-3. Создай или импортируй сборку. Запуск игры временно недоступен на период проверки.
+3. Создай или импортируй сборку и запускай её с аккаунтом Microsoft.
 
 Нужны Windows 10 или 11 и WebView2. Файл пока не подписан сертификатом, поэтому Windows SmartScreen может показать предупреждение.
 

@@ -154,7 +154,7 @@ pub fn ms_chain(ep: &Endpoints, ms_token: &str) -> Result<(String, f64, Value), 
     )
     .map_err(ne)?;
     if st == 403 {
-        return Err("Minecraft Services отклонил приложение (Invalid app registration). Client ID ещё не одобрен Mojang — см. README, раздел «Вход через Microsoft».".into());
+        return Err("Minecraft Services отклонил авторизацию приложения (HTTP 403). Проверь разрешения приложения и повтори вход позже.".into());
     }
     if st != 200 {
         return Err(format!("Minecraft Services: HTTP {} {}", st, mc));

@@ -2,7 +2,10 @@ use serde_json::{json, Map, Value};
 use std::path::Path;
 
 /// Настройки, которые видит интерфейс.
-pub const PUBLIC: [&str; 7] = ["theme", "server_url", "ms_client_id", "cf_api_key", "ram_mb", "java_path", "site_dir"];
+pub const PUBLIC: [&str; 6] = ["theme", "server_url", "cf_api_key", "ram_mb", "java_path", "site_dir"];
+
+/// Одобренный Mojang публичный идентификатор приложения ATL Launcher.
+pub const MS_CLIENT_ID: &str = "43dcb765-4792-4082-93f6-3fcbedf13027";
 
 /// Ключ API CurseForge, вшитый при сборке (переменная FL_CF_API_KEY). Свой ключ из настроек важнее.
 pub const BUILTIN_CF_KEY: &str = match option_env!("FL_CF_API_KEY") {
@@ -13,7 +16,7 @@ pub const BUILTIN_CF_KEY: &str = match option_env!("FL_CF_API_KEY") {
 pub fn defaults() -> Map<String, Value> {
     let v = json!({
         "server_url": "",
-        "ms_client_id": option_env!("FL_MS_CLIENT_ID").unwrap_or(""),
+        "ms_client_id": MS_CLIENT_ID,
         "cf_api_key": "",
         "ram_mb": 4096,
         "java_path": "",
@@ -33,10 +36,8 @@ pub fn load(dir: &Path) -> Map<String, Value> {
             }
         }
     }
-    // Пустое значение в файле не должно затирать Client ID, зашитый при сборке.
-    if data.get("ms_client_id").and_then(|v| v.as_str()).unwrap_or("").is_empty() {
-        data.insert("ms_client_id".into(), json!(option_env!("FL_MS_CLIENT_ID").unwrap_or("")));
-    }
+    // Старый Client ID из settings.json может принадлежать другому приложению.
+    data.insert("ms_client_id".into(), json!(MS_CLIENT_ID));
     data
 }
 
@@ -120,6 +121,16 @@ pub fn clean_theme(v: &Value) -> Result<Value, String> {
 #[cfg(test)]
 mod language_tests {
     use super::*;
+    #[test]
+    fn approved_client_id_is_used_even_with_legacy_settings() {
+        let dir = std::env::temp_dir().join(format!("atl-ms-id-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("settings.json"), r#"{"ms_client_id":"old-client","ram_mb":2048}"#).unwrap();
+        let data = load(&dir);
+        assert_eq!(data["ms_client_id"], MS_CLIENT_ID);
+        assert_eq!(data["ram_mb"], 2048);
+        let _ = std::fs::remove_dir_all(dir);
+    }
     #[test]
     fn supported_languages_survive_theme_validation() {
         assert_eq!(clean_theme(&json!({"lang":"ru"})).unwrap()["lang"], "ru");
