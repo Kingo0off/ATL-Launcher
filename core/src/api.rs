@@ -1310,13 +1310,13 @@ mod microsoft_launch_tests {
         let dir = std::env::temp_dir().join(format!("atl-ms-launch-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let api = Api::new(dir.clone());
-        let no_account = api.call("play", &json!({"key":"local:missing"})).unwrap_err().to_string();
+        let no_account = api.call("play", &json!({"key":"local:missing"})).unwrap_err().0;
         assert!(no_account.contains("Microsoft"));
         accounts::save(&dir, &[json!({"type":"ely", "uuid":"one", "name":"Test"})]).unwrap();
-        let ely = api.call("play", &json!({"key":"local:missing"})).unwrap_err().to_string();
+        let ely = api.call("play", &json!({"key":"local:missing"})).unwrap_err().0;
         assert!(ely.contains("Microsoft"));
         accounts::save(&dir, &[json!({"type":"ms", "uuid":"two", "name":"Test"})]).unwrap();
-        let missing = api.call("play", &json!({"key":"local:missing"})).unwrap_err().to_string();
+        let missing = api.call("play", &json!({"key":"local:missing"})).unwrap_err().0;
         assert!(missing.contains("Сборка не найдена"));
         assert!(api.run.tasks.lock().unwrap().is_empty());
         assert!(api.call("accounts.ely_login", &json!({"username":"test","password":"test"})).is_err());
