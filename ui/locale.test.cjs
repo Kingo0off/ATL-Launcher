@@ -38,6 +38,24 @@ assert.match(skinHTML,/data-act="skin-upload"/);assert.match(skinHTML,/data-act=
 assert.match(skinHTML,/id="skin-file"/);assert.match(skinHTML,/id="skins-box"/);
 assert.match(source,/r\.name === 'skins'.*loadSkins\(\)/);
 assert.doesNotMatch(source,/r\.name === 'skins'\)\.replace/);
+const listeners={};let painted=0;
+const drawing={clearRect(){},save(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){},setTransform(){},translate(){},scale(){},drawImage(){painted++},restore(){}};
+const canvas={dataset:{skin:'sample.png',variant:'classic',k:'5'},width:0,height:0,classList:{add(){},remove(){}},
+  getContext:()=>drawing,addEventListener:(name,fn)=>{listeners[name]=fn},setPointerCapture(){}};
+class FakeImage { constructor(){this.naturalHeight=64} set src(value){this.onload()} }
+const viewer={Image:FakeImage,document:{},tr:(ru,en)=>en,$$:()=>[canvas],console};vm.createContext(viewer);
+vm.runInContext(section('/* Minecraft skin viewer:', '\nfunction skinAcc()'),viewer);
+assert.equal(vm.runInContext('skin3dFaces(false,true).length',viewer),72);
+assert.equal(vm.runInContext('skin3dFaces(false,false).length',viewer),42);
+assert.equal(vm.runInContext('skin3dFaces(true,true).filter(f=>f.outer).length',viewer),36);
+assert.equal(vm.runInContext("skin3dFaces(false,false).every(f=>f.uv[1]+f.uv[3]<=32)",viewer),true);
+assert.equal(vm.runInContext("skin3dFaces(true,true).find(f=>f.name==='front'&&f.uv[0]===44&&f.uv[1]===20).uv[2]",viewer),3);
+assert.equal(vm.runInContext("skin3dFaces(false,true).find(f=>f.name==='front'&&f.uv[0]===44&&f.uv[1]===20).uv[2]",viewer),4);
+assert(vm.runInContext('skin3dRotate([0,0,-1],Math.PI,0)[2]',viewer)>.99);
+vm.runInContext('hydrateSkins()',viewer);assert(painted>0);assert.equal(canvas.width,120);assert.equal(canvas.height,180);
+const oldPainted=painted;listeners.pointerdown({button:0,pointerId:1,clientX:10,clientY:10,stopPropagation(){}});
+listeners.pointermove({pointerId:1,clientX:30,clientY:15});assert(painted>oldPainted);assert(canvas._skinYaw>.38);
+listeners.pointerup({pointerId:1});assert.equal(canvas._skinDrag,null);
 (async()=>{
   skinState.st.accounts=[{uuid:'first',type:'ms',name:'First'},{uuid:'second',type:'ms',name:'Second'}];
   const first=vm.runInContext('loadSkins()',skinContext);

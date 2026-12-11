@@ -1175,3 +1175,8 @@ html[data-style=vapor] ::selection { background:#ff71ce; color:#2a0a4a; }
   #view.enter, .set-body.enter, .stag, .modal, .backdrop, .toast, .btn.play::after, .btn.play:disabled, .gprog i, .gprog i::after, .ripple { animation: none !important; }
   .card:hover, .hit:hover { transform: none; }
 }
+
+/* Вращаемый предпросмотр скинов. */
+.skin-view canvas[data-skin], .cur-view canvas[data-skin] { cursor: grab; touch-action: none; user-select: none; max-width: 100%; max-height: 100%; }
+.skin-view canvas.rotating, .cur-view canvas.rotating { cursor: grabbing; }
+.skin-view canvas[data-skin]:focus-visible, .cur-view canvas[data-skin]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }

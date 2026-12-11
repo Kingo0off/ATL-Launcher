@@ -1125,36 +1125,98 @@ function shotViewer(i) {
 
 /* ====================== скины ====================== */
 // рисуем скин спереди: голова, тело, руки, ноги и второй слой
+/* Minecraft skin viewer: orthographic cuboids with per-face UVs and outer layers. */
+function skin3dFaces(slim, modern) {
+  const faces = [], arm = slim ? 3 : 4;
+  function cube(x0, y0, z0, width, height, depth, u, v, inflate, mirror) {
+    const x1 = x0 + width + inflate, y1 = y0 + height + inflate, z1 = z0 + depth + inflate;
+    x0 -= inflate; y0 -= inflate; z0 -= inflate;
+    const p = (x,y,z) => [x,y,z];
+    const specs = [
+      ['front',[0,0,1],[p(x0,y0,z1),p(x1,y0,z1),p(x0,y1,z1)],[u+depth,v+depth,width,height]],
+      ['back',[0,0,-1],[p(x1,y0,z0),p(x0,y0,z0),p(x1,y1,z0)],[u+depth+width+depth,v+depth,width,height]],
+      ['right',[-1,0,0],[p(x0,y0,z0),p(x0,y0,z1),p(x0,y1,z0)],[u,v+depth,depth,height]],
+      ['left',[1,0,0],[p(x1,y0,z1),p(x1,y0,z0),p(x1,y1,z1)],[u+depth+width,v+depth,depth,height]],
+      ['top',[0,-1,0],[p(x0,y0,z0),p(x1,y0,z0),p(x0,y0,z1)],[u+depth,v,width,depth]],
+      ['bottom',[0,1,0],[p(x0,y1,z1),p(x1,y1,z1),p(x0,y1,z0)],[u+depth+width,v,width,depth]],
+    ];
+    for (const [name,normal,points,uv0] of specs) {
+      let uv=uv0;
+      if (mirror && name === 'right') uv=specs[3][3];
+      if (mirror && name === 'left') uv=specs[2][3];
+      faces.push({name,normal,points,uv,mirror:!!mirror,outer:inflate>0});
+    }
+  }
+  // X is screen-right, Y down, Z toward the viewer. Atlas positions use Minecraft's 64px layout.
+  cube(-4,0,-4,8,8,8,0,0,0,false); cube(-4,0,-4,8,8,8,32,0,.5,false);
+  cube(-4,8,-2,8,12,4,16,16,0,false);
+  cube(-4-arm,8,-2,arm,12,4,40,16,0,false);
+  cube(4,8,-2,arm,12,4,modern?32:40,modern?48:16,0,!modern);
+  cube(-4,20,-2,4,12,4,0,16,0,false);
+  cube(0,20,-2,4,12,4,modern?16:0,modern?48:16,0,!modern);
+  if (modern) {
+    cube(-4,8,-2,8,12,4,16,32,.25,false);
+    cube(-4-arm,8,-2,arm,12,4,40,32,.25,false);
+    cube(4,8,-2,arm,12,4,48,48,.25,false);
+    cube(-4,20,-2,4,12,4,0,32,.25,false);
+    cube(0,20,-2,4,12,4,0,48,.25,false);
+  }
+  return faces;
+}
+function skin3dRotate([x,y,z], yaw, pitch) {
+  const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+  const xx=x*cy+z*sy, zz=-x*sy+z*cy;
+  return [xx,y*cp-zz*sp,y*sp+zz*cp];
+}
 function drawSkin(canvas, img, slim, k) {
-  const w = 16 * k, h = 32 * k; canvas.width = w; canvas.height = h;
-  const c = canvas.getContext('2d'); c.imageSmoothingEnabled = false; c.clearRect(0, 0, w, h);
-  const modern = img.naturalHeight >= 64, aw = slim ? 3 : 4;
-  const blit = (sx, sy, sw, sh, dx, dy, flip) => {
-    if (flip) { c.save(); c.translate((dx + sw) * k, dy * k); c.scale(-1, 1); c.drawImage(img, sx, sy, sw, sh, 0, 0, sw * k, sh * k); c.restore(); }
-    else c.drawImage(img, sx, sy, sw, sh, dx * k, dy * k, sw * k, sh * k);
-  };
-  blit(8, 8, 8, 8, 4, 0); blit(20, 20, 8, 12, 4, 8);
-  blit(44, 20, aw, 12, 4 - aw, 8); blit(4, 20, 4, 12, 4, 20);
-  if (modern) { blit(36, 52, aw, 12, 12, 8); blit(20, 52, 4, 12, 8, 20); } else { blit(44, 20, aw, 12, 12, 8, true); blit(4, 20, 4, 12, 8, 20, true); }
-  blit(40, 8, 8, 8, 4, 0);
-  if (modern) { blit(20, 36, 8, 12, 4, 8); blit(44, 36, aw, 12, 4 - aw, 8); blit(52, 52, aw, 12, 12, 8); blit(4, 36, 4, 12, 4, 20); blit(4, 52, 4, 12, 8, 20); }
+  const width=24*k, height=36*k;
+  if (canvas.width!==width || canvas.height!==height) { canvas.width=width; canvas.height=height; }
+  const ctx=canvas.getContext('2d'); if (!ctx) return;
+  ctx.clearRect(0,0,width,height); ctx.imageSmoothingEnabled=false;
+  const yaw=canvas._skinYaw ?? .38, pitch=canvas._skinPitch ?? -.12;
+  const projected=skin3dFaces(slim, img.naturalHeight>=64).map(face=>{
+    const normal=skin3dRotate(face.normal,yaw,pitch);
+    const points=face.points.map(([x,y,z])=>skin3dRotate([x,y-16,z],yaw,pitch));
+    return {...face,normal,points,depth:(points[1][2]+points[2][2])/2};
+  }).filter(face=>face.normal[2]>.0001).sort((a,b)=>a.depth-b.depth);
+  for (const f of projected) {
+    const pts=f.points.map(([x,y])=>[width/2+x*k,height/2+y*k]);
+    const [a,b,c]=pts, d=[b[0]+c[0]-a[0],b[1]+c[1]-a[1]];
+    const [u,v,w,h]=f.uv;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...d); ctx.lineTo(...c); ctx.closePath(); ctx.clip();
+    ctx.setTransform((b[0]-a[0])/w,(b[1]-a[1])/w,(c[0]-a[0])/h,(c[1]-a[1])/h,a[0],a[1]);
+    if (f.mirror) { ctx.translate(w,0); ctx.scale(-1,1); }
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(img,u,v,w,h,0,0,w,h); ctx.restore();
+  }
 }
 function hydrateSkins(root = document) {
   $$('canvas[data-skin]', root).forEach(cv => {
+    if (!cv._skinControls) {
+      cv._skinControls=true; cv.tabIndex=0;
+      cv.title=tr('Перетащи, чтобы повернуть модель', 'Drag to rotate the model');
+      const redraw=()=>{ if (cv._skinImage) drawSkin(cv,cv._skinImage,cv.dataset.variant==='slim',+cv.dataset.k||6); };
+      cv.addEventListener('pointerdown', e=>{ if(e.button!==0) return; e.stopPropagation(); cv._skinDrag={id:e.pointerId,x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId); cv.classList.add('rotating'); });
+      cv.addEventListener('pointermove', e=>{ const p=cv._skinDrag; if(!p||p.id!==e.pointerId) return; cv._skinYaw=(cv._skinYaw??.38)+(e.clientX-p.x)*.012; cv._skinPitch=Math.max(-.8,Math.min(.8,(cv._skinPitch??-.12)+(e.clientY-p.y)*.01)); p.x=e.clientX;p.y=e.clientY; redraw(); });
+      const end=e=>{ if(cv._skinDrag?.id===e.pointerId){cv._skinDrag=null;cv.classList.remove('rotating');} };
+      cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('lostpointercapture',end);
+      cv.addEventListener('keydown',e=>{ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();e.stopPropagation(); if(e.key==='ArrowLeft')cv._skinYaw=(cv._skinYaw??.38)-.15;if(e.key==='ArrowRight')cv._skinYaw=(cv._skinYaw??.38)+.15;if(e.key==='ArrowUp')cv._skinPitch=Math.max(-.8,(cv._skinPitch??-.12)-.1);if(e.key==='ArrowDown')cv._skinPitch=Math.min(.8,(cv._skinPitch??-.12)+.1);redraw(); });
+    }
     if (cv.dataset.done === cv.dataset.skin) return;
     cv.dataset.done = cv.dataset.skin;
-    const img = new Image();
-    img.onload = () => drawSkin(cv, img, cv.dataset.variant === 'slim', +cv.dataset.k || 6);
-    img.onerror = () => { cv.classList.add('bad'); };
-    img.src = cv.dataset.skin;
+    const img = new Image(), src=cv.dataset.skin;
+    img.onload = () => { if(cv.dataset.skin!==src)return; cv._skinImage=img;cv.classList.remove('bad');drawSkin(cv,img,cv.dataset.variant==='slim',+cv.dataset.k||6); };
+    img.onerror = () => { if(cv.dataset.skin===src)cv.classList.add('bad'); };
+    img.src=src;
   });
 }
+
 function skinAcc() {
   const ms = S.st.accounts.filter(a => a.type === 'ms');
   return ms.find(a => a.uuid === S.sk?.uuid) || ms.find(a => a.uuid === S.st.selected) || ms[0] || null;
 }
 function skinsHTML() {
-  return `<div class="page"><div class="page-head"><div><h1>${tr('Скины', 'Skins')}</h1><p class="sub">${tr('Скины и плащи твоего аккаунта Minecraft', 'Skins and capes for your Minecraft account')}</p></div><div class="head-actions"><button class="btn" data-act="skin-lookup">${ic('search', 16)} ${tr('Найти по нику', 'Find by username')}</button><button class="btn primary" data-act="skin-upload">${ic('plus', 16)} ${tr('Загрузить скин', 'Upload skin')}</button><input id="skin-file" type="file" accept="image/png,.png" hidden></div></div><div id="skins-box"><div class="empty"><span class="spin"></span></div></div></div>`;
+  return `<div class="page"><div class="page-head"><div><h1>${tr('Скины', 'Skins')}</h1><p class="sub">${tr('Скины и плащи Minecraft · Перетащи модель, чтобы повернуть', 'Minecraft skins and capes · Drag a model to rotate')}</p></div><div class="head-actions"><button class="btn" data-act="skin-lookup">${ic('search', 16)} ${tr('Найти по нику', 'Find by username')}</button><button class="btn primary" data-act="skin-upload">${ic('plus', 16)} ${tr('Загрузить скин', 'Upload skin')}</button><input id="skin-file" type="file" accept="image/png,.png" hidden></div></div><div id="skins-box"><div class="empty"><span class="spin"></span></div></div></div>`;
 }
 async function loadSkins(full = true) {
   const prev = S.sk || {}, acc = skinAcc();
