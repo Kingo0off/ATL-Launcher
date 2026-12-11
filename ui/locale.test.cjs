@@ -23,3 +23,29 @@ assert.doesNotMatch(source,/Do you have the latest version\?/);
 assert.match(source,/inp\.value\.trim\(\) !== tr\('УДАЛИТЬ', 'DELETE'\)/);
 assert.match(source,/confirm: 'УДАЛИТЬ'/);
 console.log('English terminology and privacy settings OK');
+
+// Skin page is reachable and old requests cannot overwrite a newly selected account.
+const skinState={theme:{lang:'en'},st:{accounts:[],selected:''}};
+const skinBox={innerHTML:''};
+const calls=[];
+const skinContext={S:skinState,esc:s=>String(s??''),enc:encodeURIComponent,ic:()=>'',console,
+  $:selector=>selector==='#skins-box'?skinBox:null, hydrateSkins:()=>{},
+  api:(name,args)=>new Promise((resolve,reject)=>calls.push({name,args,resolve,reject}))};
+vm.createContext(skinContext);
+vm.runInContext("const tr=(ru,en)=>S.theme.lang==='en'?en:ru;\n"+section('function skinAcc()', '\nfunction skinEdit(id)'),skinContext);
+const skinHTML=vm.runInContext('skinsHTML()',skinContext);
+assert.match(skinHTML,/data-act="skin-upload"/);assert.match(skinHTML,/data-act="skin-lookup"/);
+assert.match(skinHTML,/id="skin-file"/);assert.match(skinHTML,/id="skins-box"/);
+assert.match(source,/r\.name === 'skins'.*loadSkins\(\)/);
+assert.doesNotMatch(source,/r\.name === 'skins'\)\.replace/);
+(async()=>{
+  skinState.st.accounts=[{uuid:'first',type:'ms',name:'First'},{uuid:'second',type:'ms',name:'Second'}];
+  const first=vm.runInContext('loadSkins()',skinContext);
+  skinState.sk.uuid='second';
+  const second=vm.runInContext('loadSkins()',skinContext);
+  calls[2].resolve({skins:[]});calls[3].resolve({name:'Second',variant:'classic',skin_url:'',capes:[]});await second;
+  calls[0].resolve({skins:[{id:'stale'}]});calls[1].resolve({name:'First',variant:'slim',skin_url:'',capes:[]});await first;
+  assert.equal(skinState.sk.uuid,'second');assert.equal(skinState.sk.profile.name,'Second');
+  assert.equal(skinState.sk.list.length,0);assert.match(skinBox.innerHTML,/Second/);
+  console.log('Skins page and account switching OK');
+})().catch(err=>{console.error(err);process.exitCode=1;});

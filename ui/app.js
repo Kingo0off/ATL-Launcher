@@ -444,7 +444,7 @@ function renderRail(r) {
     ${item('library', 'grid', tr('Библиотека', 'Library'), r.name === 'library' || r.name === 'i')}
     ${item('discover', 'compass', tr('Обзор', 'Discover'), r.name === 'discover')}
     ${item('shots', 'image', tr('Снимки', 'Screenshots'), r.name === 'shots')}
-    ${item('skins', 'shirt', tr('Скины', 'Skins'), r.name === 'skins').replace('</button>', tr("<i class=\"soon-tag\">скоро</i></button>","<i class=\"soon-tag\">soon</i></button>"))}
+    ${item('skins', 'shirt', tr('Скины', 'Skins'), r.name === 'skins')}
     ${item('network', 'globe', tr('Сеть', 'Network'), r.name === 'network')}
     ${item('news', 'news', tr('Новости', 'News'), r.name === 'news')}
     ${item('settings', 'sliders', tr('Настройки', 'Settings'), r.name === 'settings')}${tr("\n    <div class=\"grow\"></div>\n    <button class=\"rail-btn support\" data-act=\"open-url\" data-url=\"https://boosty.to/kingo0offf\" title=\"Поддержать проект на Boosty\">","\n    <div class=\"grow\"></div>\n    <button class=\"rail-btn support\" data-act=\"open-url\" data-url=\"https://boosty.to/kingo0offf\" title=\"Support the project on Boosty\">")}${ic('heart', 22)}${tr("<span>Поддержать</span></button>\n    <button class=\"acct-btn ","<span>Support</span></button>\n    <button class=\"acct-btn ")}${acc ? '' : 'no-acct'}" data-act="acct-menu" title="${acc ? esc(acc.name) : tr("Добавить аккаунт","Add account")}">${acc ? avatar(acc) : ic('user', 22)}</button>`;
@@ -1154,17 +1154,18 @@ function skinAcc() {
   return ms.find(a => a.uuid === S.sk?.uuid) || ms.find(a => a.uuid === S.st.selected) || ms[0] || null;
 }
 function skinsHTML() {
-  return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Скины</h1><p class=\"sub\">Смена скина прямо из лаунчера</p></div></div>\n    <div class=\"empty soon\">","<div class=\"page\"><div class=\"page-head\"><div><h1>Skins</h1><p class=\"sub\">Change skin directly from the launcher</p></div></div>\n    <div class=\"empty soon\">")}${ic('shirt', 42)}${tr("<h3>Скоро</h3><p>Раздел со скинами ещё готовится. Когда он появится, это будет в обновлении лаунчера.</p></div></div>","<h3>Soon</h3><p>The section with skins is still being prepared. When it appears it will be in a launcher update.</p></div></div>")}`;
+  return `<div class="page"><div class="page-head"><div><h1>${tr('Скины', 'Skins')}</h1><p class="sub">${tr('Скины и плащи твоего аккаунта Minecraft', 'Skins and capes for your Minecraft account')}</p></div><div class="head-actions"><button class="btn" data-act="skin-lookup">${ic('search', 16)} ${tr('Найти по нику', 'Find by username')}</button><button class="btn primary" data-act="skin-upload">${ic('plus', 16)} ${tr('Загрузить скин', 'Upload skin')}</button><input id="skin-file" type="file" accept="image/png,.png" hidden></div></div><div id="skins-box"><div class="empty"><span class="spin"></span></div></div></div>`;
 }
 async function loadSkins(full = true) {
-  const prev = S.sk || {};
-  const acc = skinAcc();
-  S.sk = { uuid: acc?.uuid, list: prev.list || null, profile: full ? null : prev.profile, err: '', loading: !!acc && full, busy: false };
+  const prev = S.sk || {}, acc = skinAcc();
+  const refreshProfile = full || prev.loading || (!!acc && prev.uuid !== acc.uuid);
+  const K = S.sk = { uuid: acc?.uuid, list: prev.list || null, profile: refreshProfile ? null : prev.profile, err: '', listErr: '', loading: !!acc && refreshProfile, busy: false };
   drawSkins();
-  const jobs = [api('skins.list').then(d => { S.sk.list = d.skins; })];
-  if (acc && full) jobs.push(api('skins.profile', { uuid: acc.uuid }).then(p => { S.sk.profile = p; }).catch(e => { S.sk.err = e.message; }));
-  await Promise.all(jobs.map(j => j.catch(e => { S.sk.err = S.sk.err || e.message; })));
-  S.sk.loading = false; drawSkins();
+  const jobs = [api('skins.list').then(d => { K.list = d.skins || []; }).catch(e => { K.listErr = e.message; })];
+  if (acc && refreshProfile) jobs.push(api('skins.profile', { uuid: acc.uuid }).then(p => { K.profile = p; }).catch(e => { K.err = e.message; }));
+  await Promise.all(jobs);
+  if (S.sk !== K) return;
+  K.loading = false; drawSkins();
 }
 function skinCard(s) {
   return `<article class="skin"><div class="skin-view"><canvas data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"5\" aria-label=\"Скин ","\" data-k=\"5\" aria-label=\"Skin ")}${esc(s.name)}"></canvas></div>
@@ -1189,7 +1190,7 @@ function drawSkins() {
         ${K.err ? `<div class="note warn" style="margin-top:12px">${esc(K.err)}</div>` : ''}${capes}
         ${P ? `<div class="cur-btns"><button class="btn" data-act="skin-save-current" ${P.skin_url ? '' : 'disabled'}>${ic('download', 16)}${tr(" Сохранить в библиотеку</button><button class=\"btn\" data-act=\"skin-reset\" "," Save to library</button><button class=\"btn\" data-act=\"skin-reset\" ")}${P.skin_url ? '' : 'disabled'}${tr(">Сбросить на стандартный</button></div>",">Reset to standard</button></div>")}` : K.err ? `<div class="cur-btns"><button class="btn" data-act="skins-reload">${ic('refresh', 16)}${tr(" Повторить</button></div>"," Repeat</button></div>")}` : ''}</div></div>`;
   }
-  const lib = K.list ? (K.list.length ? `<div class="skin-grid">${K.list.map(skinCard).join('')}</div>`
+  const lib = K.listErr ? `<div class="note warn">${esc(K.listErr)} <button class="btn sm" data-act="skins-reload">${tr('Повторить', 'Retry')}</button></div>` : K.list ? (K.list.length ? `<div class="skin-grid">${K.list.map(skinCard).join('')}</div>`
     : `${tr("<div class=\"empty\" style=\"padding:34px 10px\"><h3>Библиотека пуста</h3><p>Загрузи свой .png (64×64), возьми скин любого игрока по нику или сохрани текущий.</p></div>","<div class=\"empty\" style=\"padding:34px 10px\"><h3>The library is empty</h3><p>Upload your .png (64×64), take the skin of any player by nickname or save the current one.</p></div>")}`) : '<div class="empty"><span class="spin"></span></div>';
   box.innerHTML = `${top}${tr("<h2 class=\"sec\" style=\"margin:26px 0 12px\">Моя библиотека</h2>","<h2 class=\"sec\" style=\"margin:26px 0 12px\">My library</h2>")}${lib}${ms.length ? '' : tr("<p class=\"hint\" style=\"margin-top:12px\">Библиотеку можно пополнять и без входа: скины сохранятся и пригодятся позже.</p>","<p class=\"hint\" style=\"margin-top:12px\">You can add to your library without logging in: the skins will be saved and will be useful later.</p>")}`;
   hydrateSkins(box);
@@ -1924,12 +1925,13 @@ const A = {
   'skin-edit': el => skinEdit(el.dataset.id),
   'skin-apply': el => {
     const s = S.sk.list.find(x => x.id === el.dataset.id), acc = skinAcc();
-    if (!acc) { toast(tr("Сначала войди через Microsoft","Login with Microsoft first"), 'error'); return; }
+    if (!acc) { toast(tr("Сначала войди через Microsoft","Sign in with Microsoft first"), 'error'); return; }
+    if (!s) return;
     return skinRun(() => api('skins.apply', { uuid: acc.uuid, id: s.id }), `${tr("Скин «","Skin \"")}${s.name}${tr("» надет. В игре он обновится при следующем входе","» put on. The game will update the next time you log in")}`);
   },
   'skin-reset': async () => { const acc = skinAcc(); if (acc && await confirmBox({ title: tr("Сбросить скин?","Reset skin?"), text: tr("Вернётся стандартный скин Minecraft. Твой текущий скин пропадёт, если не сохранить его в библиотеку.","The standard Minecraft skin will return. Your current skin will be lost if you do not save it to your library."), ok: tr("Сбросить","Reset"), danger: true })) skinRun(() => api('skins.reset', { uuid: acc.uuid }), tr("Скин сброшен","Skin reset")); },
   'cape-set': el => { const acc = skinAcc(); return skinRun(() => api('skins.cape', { uuid: acc.uuid, cape_id: el.dataset.id }), el.dataset.id ? tr("Плащ надет","Cape is on") : tr("Плащ снят","Cape removed")); },
-  'skin-save-current': async () => { const acc = skinAcc(); await api('skins.import_current', { uuid: acc.uuid }); toast(tr("Скин сохранён в библиотеку","Skin saved to library"), 'ok'); await loadSkins(false); },
+  'skin-save-current': async () => { const acc = skinAcc(); if (!acc) return; try { await api('skins.import_current', { uuid: acc.uuid }); toast(tr("Скин сохранён в библиотеку","Skin saved to library"), 'ok'); await loadSkins(false); } catch (e) { toast(e.message, 'error'); } },
   'br-page': el => { const B = S.br, n = +el.dataset.n, max = Math.ceil(B.total / brLimit(B)); if (!(n >= 0 && n < max) || n === B.page) return; B.page = n; brSearch(false); $('#br-q')?.scrollIntoView?.({ block: 'start' }); },
   'br-open': el => { const h = S.br.hits.find(x => x.project_id === el.dataset.pid); if (h) openProject(h); },
   'br-back': () => { const D = S.br.detail; if (D && D.pushed && history.state && history.state.brDetail) history.back(); else { S.br.detail = null; drawDetail(); } },
@@ -2005,7 +2007,7 @@ document.addEventListener('change', e => {
   if (id === 'launcher-language') { setTheme({ ...(S.theme || {}), lang: e.target.value }); render({hard:true}); }
   else if (id === 'lib-sort') { S.lib.sort = e.target.value; $('#grid').innerHTML = gridHTML(); }
   else if (id === 'shots-filter') { S.shots.filter = e.target.value; drawShots(); }
-  else if (id === 'skin-acc') { S.sk.uuid = e.target.value; loadSkins(true); }
+  else if (id === 'skin-acc') { if (S.sk.busy) { e.target.value = S.sk.uuid; return; } S.sk.uuid = e.target.value; loadSkins(true); }
   else if (S.br && id === 'br-sort') { S.br.sort = e.target.value; brSearch(true); }
   else if (S.br && id === 'br-mc') { S.br.mc = e.target.value; brSearch(true); }
   else if (S.br && id === 'br-ld') { S.br.loader = e.target.value; brSearch(true); }
@@ -2059,7 +2061,7 @@ function render(opts = {}) {
   if (r.name === 'library') v.innerHTML = libraryHTML();
   else if (r.name === 'discover') { v.innerHTML = discoverHTML(); browseInto($('#browse'), null); }
   else if (r.name === 'shots') { v.innerHTML = shotsHTML(); if (S.shots?.list && opts.soft) drawShots(); else loadShots(); }
-  else if (r.name === 'skins') { v.innerHTML = skinsHTML(); }
+  else if (r.name === 'skins') { v.innerHTML = skinsHTML(); if (opts.soft && S.sk) drawSkins(); else loadSkins(); }
   else if (r.name === 'network') { v.innerHTML = networkHTML(); S.netSig = ''; loadNetwork(); }
   else if (r.name === 'news') { v.innerHTML = newsHTML(); loadNews(); }
   else if (r.name === 'settings') v.innerHTML = settingsHTML();
