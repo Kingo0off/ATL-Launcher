@@ -67,3 +67,47 @@ listeners.pointerup({pointerId:1});assert.equal(canvas._skinDrag,null);
   assert.equal(skinState.sk.list.length,0);assert.match(skinBox.innerHTML,/Second/);
   console.log('Skins page and account switching OK');
 })().catch(err=>{console.error(err);process.exitCode=1;});
+
+// Account avatar uses the launcher's live skin texture and renders face plus outer layer.
+const avatarLoads=[],avatarDraws=[];
+class AvatarImage { set src(value){this.url=value;avatarLoads.push(this)} }
+const avatarElement=()=>({dataset:{skin:'api/skinurl?uuid=abc'},isConnected:true,
+  classList:{add(){}},prepend(c){this.canvas=c}});
+const av1=avatarElement(),av2=avatarElement();
+const avatarContext={Image:AvatarImage,Date,Map,Promise,encodeURIComponent,enc:encodeURIComponent,esc:s=>String(s),
+  $$:()=>[av1,av2],document:{createElement:()=>({getContext:()=>({drawImage:(...args)=>avatarDraws.push(args)})})}};
+vm.createContext(avatarContext);
+vm.runInContext(section('const avatarTextures =', "\ndocument.addEventListener('error'"),avatarContext);
+assert.match(vm.runInContext("avatar({type:'ms',uuid:'abc',name:'Steve'})",avatarContext),/api\/skinurl\?uuid=abc/);
+vm.runInContext('hydrateAvatars()',avatarContext);assert.equal(avatarLoads.length,1);
+avatarLoads[0].onload();
+
+// Loading a new page hides both stale pagers and animates the results when the response arrives.
+const pages={'#br-pg-top':{innerHTML:'old'},'#br-pg-bot':{innerHTML:'old'}};
+const pending=[];const redraw=[];
+const browserState={br:{seq:0,page:1,total:100,loading:true,err:'',src:'modrinth',type:'mod',q:'',mc:'',loader:'',sort:'relevance',tags:new Set(),limit:20}};
+const browserContext={S:browserState,$:id=>pages[id],tr:(ru,en)=>en,ic:()=>'',console,
+ api:()=>new Promise(resolve=>pending.push(resolve)),drawHits:flag=>redraw.push(flag)};
+vm.createContext(browserContext);
+vm.runInContext(section('async function brSearch(', '\nfunction drawHits('),browserContext);
+vm.runInContext('drawPager()',browserContext);assert.equal(pages['#br-pg-bot'].innerHTML,'');assert.equal(pages['#br-pg-top'].innerHTML,'');
+browserState.br.loading=false;vm.runInContext('drawPager()',browserContext);assert.match(pages['#br-pg-bot'].innerHTML,/data-act="br-page"/);
+const hitNodes=[0,1].map(()=>({style:{setProperty(k,v){this[k]=v}},classList:{add(v){this.value=v}}}));
+const hitBox={innerHTML:'',querySelectorAll:()=>hitNodes};
+const hitState={br:{hits:[{project_id:'x',title:'X',author:'A',description:'D',categories:[],downloads:1}],installed:new Set(),busy:new Set(),type:'mod',src:'curseforge',detail:null}};
+const hitContext={S:hitState,$:()=>hitBox,tr:(ru,en)=>en,ic:()=>'',esc:s=>String(s??''),fmtNum:String,art:()=>'',drawPager:()=>{},console};
+vm.createContext(hitContext);vm.runInContext(section('function drawHits(', '\nasync function installTo('),hitContext);
+vm.runInContext('drawHits(true)',hitContext);assert.equal(hitNodes[0].classList.value,'stag');assert.equal(hitNodes[1].style['--i'],1);
+(async()=>{
+  await Promise.resolve();await Promise.resolve();
+  assert.equal(avatarDraws.length,4);assert.deepEqual(avatarDraws.slice(0,2).map(x=>x[1]),[8,40]);
+  assert.equal(av1.canvas.width,8);assert.equal(av2.canvas.height,8);
+  vm.runInContext("invalidateAvatar('abc')",avatarContext);
+  assert.equal(vm.runInContext('avatarTextures.size',avatarContext),0);
+  const search=vm.runInContext('brSearch(false)',browserContext);
+  assert.equal(browserState.br.loading,true);vm.runInContext('drawPager()',browserContext);assert.equal(pages['#br-pg-bot'].innerHTML,'');
+  pending[0]({hits:[{project_id:'x'}],total:40});await search;
+  assert.equal(browserState.br.loading,false);assert.equal(redraw.at(-1),true);
+  vm.runInContext('drawPager()',browserContext);assert.match(pages['#br-pg-bot'].innerHTML,/data-act="br-page"/);
+  console.log('Live avatar, search animations and loading pagination OK');
+})().catch(err=>{console.error(err);process.exitCode=1});

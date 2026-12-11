@@ -401,22 +401,38 @@ function askText({ title, label, value = '', ok = tr("Готово","Ready") }) 
 }
 
 /* ====================== аватары ====================== */
+// Keep recent textures in memory so routine rail updates do not repeatedly fetch the profile.
+const avatarTextures = new Map();
 function avatar(acc, cls = '') {
-  const skin = acc.type === 'ely' ? `https://skinsystem.ely.by/skins/${enc(acc.name)}.png` : `https://crafatar.com/skins/${acc.uuid}`;
+  const skin = acc.type === 'ely' ? `https://skinsystem.ely.by/skins/${enc(acc.name)}.png` : `api/skinurl?uuid=${enc(acc.uuid)}`;
   return `<div class="avatar ${cls}" data-skin="${esc(skin)}"><span>${esc((acc.name || '?')[0].toUpperCase())}</span></div>`;
+}
+function avatarImage(src) {
+  const entry = avatarTextures.get(src), now = Date.now();
+  if (entry && entry.until > now) return entry.promise;
+  const next = { until: now + 180000 };
+  next.promise = new Promise((resolve, reject) => {
+    const img = new Image(); img.onload = () => resolve(img); img.onerror = () => reject(new Error('Skin unavailable')); img.src = src;
+  }).catch(err => { if (avatarTextures.get(src) === next) avatarTextures.delete(src); throw err; });
+  avatarTextures.set(src, next);
+  return next.promise;
+}
+function invalidateAvatar(uuid) {
+  avatarTextures.delete(`api/skinurl?uuid=${enc(uuid)}`);
 }
 function hydrateAvatars(root = document) {
   $$('.avatar[data-skin]', root).forEach(el => {
     if (el.dataset.done) return;
-    el.dataset.done = '1';
-    const img = new Image();
-    img.onload = () => {
-      el.style.backgroundImage = `url("${el.dataset.skin}"), url("${el.dataset.skin}")`;
-      el.style.backgroundSize = '800% 800%, 800% 800%';
-      el.style.backgroundPosition = '71.4286% 14.2857%, 14.2857% 14.2857%';
-      el.classList.add('has-skin');
-    };
-    img.src = el.dataset.skin;
+    el.dataset.done = '1'; const src = el.dataset.skin;
+    avatarImage(src).then(img => {
+      if (!el.isConnected || el.dataset.skin !== src) return;
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 8;
+      const c = canvas.getContext('2d'); if (!c) return;
+      c.imageSmoothingEnabled = false;
+      c.drawImage(img, 8, 8, 8, 8, 0, 0, 8, 8);
+      c.drawImage(img, 40, 8, 8, 8, 0, 0, 8, 8);
+      el.prepend(canvas); el.classList.add('has-skin');
+    }).catch(() => { delete el.dataset.done; });
   });
 }
 document.addEventListener('error', e => {
@@ -1006,10 +1022,10 @@ async function brSearch(reset) {
   B.loading = true; B.err = ''; drawHits();
   try {
     const d = await api(B.src + '.search', { query: B.q, type: B.type, mc: B.mc, loader: B.type === 'mod' || B.type === 'modpack' ? B.loader : '', sort: B.sort, offset: B.page * brLimit(B), limit: brLimit(B), tags: [...B.tags] });
-    if (my !== B.seq) return;
+    if (S.br !== B || my !== B.seq) return;
     B.hits = d.hits; B.total = d.total;
-  } catch (e) { if (my !== B.seq) return; B.err = e.message; }
-  B.loading = false; drawHits();
+  } catch (e) { if (S.br !== B || my !== B.seq) return; B.err = e.message; }
+  B.loading = false; if (S.br === B) drawHits(true);
 }
 /* страницы: у CurseForge больше 50 за раз не бывает */
 const brLimit = B => B.src === 'curseforge' ? Math.min(B.limit, 50) : B.limit;
@@ -1024,12 +1040,12 @@ function pageList(cur, n) {
 function drawPager() {
   const B = S.br; if (!B) return;
   const n = Math.ceil(B.total / brLimit(B)), cur = B.page;
-  const html = n < 2 ? '' : `<button type="button" class="pg arrow" data-act="br-page" data-n="${cur - 1}" ${cur === 0 ? 'disabled' : ''}${tr(" aria-label=\"Предыдущая страница\">"," aria-label=\"Previous page\">")}${ic('back', 14)}</button>`
+  const html = B.loading || B.err || n < 2 ? '' : `<button type="button" class="pg arrow" data-act="br-page" data-n="${cur - 1}" ${cur === 0 ? 'disabled' : ''}${tr(" aria-label=\"Предыдущая страница\">"," aria-label=\"Previous page\">")}${ic('back', 14)}</button>`
     + pageList(cur, n).map(i => i === null ? '<span class="pg gap">…</span>' : `<button type="button" class="pg ${i === cur ? 'on' : ''}" data-act="br-page" data-n="${i}" ${i === cur ? 'aria-current="page"' : ''}>${i + 1}</button>`).join('')
     + `<button type="button" class="pg arrow next" data-act="br-page" data-n="${cur + 1}" ${cur >= n - 1 ? 'disabled' : ''}${tr(" aria-label=\"Следующая страница\">"," aria-label=\"Next page\">")}${ic('back', 14)}</button>`;
   for (const id of ['#br-pg-top', '#br-pg-bot']) { const b = $(id); if (b) b.innerHTML = html; }
 }
-function drawHits() {
+function drawHits(animate = false) {
   const B = S.br, box = $('#br-results');
   if (!B || !box) return;
   if (B.err) {
@@ -1047,6 +1063,7 @@ function drawHits() {
       <div class="hit-main"><h3>${open ? `<a href="#" class="plink"${open}>${esc(h.title)}</a>` : esc(h.title)}<span class="by">${esc(h.author)}</span></h3><p>${esc(h.description)}</p>
         <div class="chips">${h.categories.map(c => `<span class="chip">${esc(c)}</span>`).join('')}<button class="btn ghost sm site" data-act="open-url" data-url="${B.src === 'curseforge' ? esc(h.site_url) : 'https://modrinth.com/project/' + esc(h.project_id)}">${ic('link', 13)}${tr(" На сайте</button></div></div>\n      <div class=\"hit-side\">"," On the website</button></div></div>\n      <div class=\"hit-side\">")}${btn}<span class="dl">${ic('download', 13)} ${esc(fmtNum(h.downloads))}</span></div></article>`;
   }).join('');
+  if (animate) box.querySelectorAll('.hit').forEach((el, i) => { el.style.setProperty('--i', Math.min(i, 14)); el.classList.add('stag'); });
   if (B.detail) drawDetail();
   drawPager();
 }
@@ -1284,7 +1301,7 @@ function skinLookup() {
 }
 async function skinRun(fn, okText) {
   const K = S.sk; if (K.busy) return; K.busy = true; K.err = ''; drawSkins();
-  try { const p = await fn(); if (p) { K.profile = p; K.uuid = skinAcc()?.uuid; } toast(okText, 'ok'); }
+  try { const p = await fn(); if (p) { const oldSkin = K.profile?.skin_url; K.profile = p; K.uuid = skinAcc()?.uuid; if (K.uuid && oldSkin !== p.skin_url) { invalidateAvatar(K.uuid); renderRail(route()); } } toast(okText, 'ok'); }
   catch (e) { K.err = e.message; toast(e.message, 'error'); }
   K.busy = false; drawSkins();
 }
