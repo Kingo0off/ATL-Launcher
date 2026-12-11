@@ -396,10 +396,10 @@ body:has(#fxd) #app { position: relative; z-index: 1; }
 .gl.on { outline: 2px solid var(--accent-2); outline-offset: 1px; }
 .gl .pix { width: 64%; height: 64%; filter: none; }
 .pix-img { image-rendering: auto; }
-.card-art .pix-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
-.hero .pix-img { width: 92px; height: 92px; border-radius: 18px; object-fit: cover; filter: none; }
+.card-art .pix-img { position: relative; width: 88px; height: 88px; border-radius: 14px; object-fit: contain; filter: none; }
+.hero .pix-img { width: 92px; height: 92px; border-radius: 18px; object-fit: contain; filter: none; }
 .inst-icon { overflow: hidden; }
-.inst-icon .pix-img { width: 100%; height: 100%; object-fit: cover; filter: none; }
+.inst-icon .pix-img { width: 100%; height: 100%; object-fit: contain; filter: none; }
 
 /* раздел «Скоро» и метка у кнопки в боковой панели */
 .empty.soon { margin-top: 24px; padding: 56px 24px; }
@@ -428,7 +428,7 @@ body:has(#fxd) #app { position: relative; z-index: 1; }
 .vsel-menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 100%; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--s1); box-shadow: 0 12px 30px rgba(0, 0, 0, .5); display: flex; flex-direction: column; gap: 2px; }
 .vsel-menu button { background: transparent; border: 0; font: inherit; text-align: left; padding: 9px 14px; border-radius: 8px; font-weight: 700; color: var(--muted); }
 .vsel-menu button:hover { background: var(--s3); color: var(--text); }
-.vsel-menu button.on, .vsel-menu button.on:hover { background: rgba(95, 211, 154, .16); color: var(--ok); }
+.vsel-menu button.on, .vsel-menu button.on:hover { background: var(--accent-bg); color: var(--accent-2); }
 
 /* страница мода */
 .hit-icon.link, .plink { cursor: pointer; }
