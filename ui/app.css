@@ -1193,3 +1193,23 @@ html[data-style=vapor] ::selection { background:#ff71ce; color:#2a0a4a; }
 .cape-thumb { width: 55px; height: 88px; border-radius: 5px; background-repeat: no-repeat; background-size: 640% 200%; background-position: 22.222% 6.25%; image-rendering: pixelated; }
 .cape-none { font-size: 28px; color: var(--muted); }
 .cape-name { max-width: 100%; font-size: 10px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- оформление для широких экранов ---------- */
+@media (min-width: 1500px) { .page { max-width: min(1480px, calc(100vw - 260px)); } }
+@media (min-width: 1900px) { .page { max-width: 1640px; } .grid { grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); } }
+/* мягкий фон: акцентные свечения, точечная сетка и большой куб-логотип. Только для стандартного стиля */
+html:not([data-style]) body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 620px at 88% -8%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%),
+    radial-gradient(760px 560px at 6% 108%, color-mix(in srgb, var(--play) 11%, transparent), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1.5px) 0 0 / 28px 28px;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, rgba(0, 0, 0, .35)); mask-image: linear-gradient(180deg, #000 55%, rgba(0, 0, 0, .35));
+  animation: bg-drift 60s linear infinite; }
+@keyframes bg-drift { to { background-position: 0 0, 0 0, 28px 28px; } }
+html:not([data-style]) body::after { content: ""; position: fixed; right: -90px; bottom: -70px; width: 520px; height: 520px; z-index: -1; pointer-events: none; opacity: .07;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3l12 7v12l-12 7L4 22V10z' fill='%239b7cff'/%3E%3Cpath d='M16 3l12 7-12 7L4 10z' fill='%23d4c7ff'/%3E%3Cpath d='M16 17v12L4 22V10z' fill='%237a5ce0'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: cube-float 9s ease-in-out infinite; }
+@keyframes cube-float { 50% { transform: translateY(-18px) rotate(2deg); } }
+@media (max-width: 1100px) { html:not([data-style]) body::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { html:not([data-style]) body::before, html:not([data-style]) body::after { animation: none; } }
+html:not([data-style]) body { background: transparent; }
