@@ -1,0 +1,224 @@
+commit: 1fca57bd9a9ed6d3b493ecabe737486038c37ba0
+job status: success
+=== тесты ===
+    Updating crates.io index
+     Locking 632 packages to highest compatible versions
+      Adding base64 v0.22.1 (available: v0.23.1)
+      Adding generic-array v0.14.7 (available: v0.14.9)
+      Adding rand v0.8.8 (available: v0.10.5)
+      Adding sha1 v0.10.7 (available: v0.11.0)
+      Adding sha2 v0.10.9 (available: v0.11.3)
+      Adding target-lexicon v0.13.5 (available: v0.13.6)
+      Adding ureq v2.12.1 (available: v3.6.0)
+      Adding zip v2.6.1 (available: v9.9.0)
+warning: method `select_account` is never used
+   --> core\src\api.rs:505:8
+    |
+305 | impl Api {
+    | -------- method in this implementation
+...
+505 |     fn select_account(&self, uuid: &str) {
+    |        ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `friendlauncher-core` (lib) generated 1 warning
+warning: unused import: `std::time::Duration`
+ --> core\tests\stage7_test.rs:2:5
+  |
+2 | use std::time::Duration;
+  |     ^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `friendlauncher-core` (test "stage7_test") generated 1 warning (run `cargo fix --test "stage7_test" -p friendlauncher-core` to apply 1 suggestion)
+warning: `friendlauncher-core` (lib test) generated 1 warning (1 duplicate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 55s
+     Running unittests src\lib.rs (target\debug\build\friendlauncher-core/870993de673d3a9a\out\friendlauncher_core-870993de673d3a9a.exe)
+
+running 7 tests
+test launch::forge_client_module_tests::existing_filename_prefix_is_respected ... ok
+test launch::forge_client_module_tests::vanilla_and_profiles_without_ignore_list_are_unchanged ... ok
+test launch::forge_client_module_tests::inherited_client_is_ignored_without_losing_loader_entries ... ok
+test settings::language_tests::supported_languages_survive_theme_validation ... ok
+test api::poll_cursor_tests::get_cursors_deliver_each_notice_and_log_line_once ... ok
+test settings::language_tests::approved_client_id_is_used_even_with_legacy_settings ... ok
+test api::microsoft_launch_tests::launch_requires_microsoft_and_routes_to_instance_validation ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\icon_test.rs (target\debug\build\friendlauncher-core/701a64b7af2b3fa9\out\icon_test-701a64b7af2b3fa9.exe)
+
+running 4 tests
+test icon_values_are_checked ... ok
+test catalog_icon_hosts_and_formats_are_restricted ... ok
+test downloaded_jpeg_icon_is_served_as_jpeg ... ok
+test custom_icon_upload_select_and_reset ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\project_test.rs (target\debug\build\friendlauncher-core/b0dfdb5e81d30a32\out\project_test-b0dfdb5e81d30a32.exe)
+
+running 4 tests
+test only_plain_https_links_open ... ok
+test curseforge_files_are_trimmed_for_versions_tab ... ok
+test project_is_trimmed_for_the_page ... ok
+test curseforge_project_is_trimmed_like_modrinth ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\room_net.rs (target\debug\build\friendlauncher-core/eb6120ff578a3156\out\room_net-eb6120ff578a3156.exe)
+
+running 3 tests
+test tunnel_end_to_end ... ignored
+test detect_port_from_log ... ok
+test parse_netstat_listeners ... ok
+
+test result: ok. 2 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\selfupdate_test.rs (target\debug\build\friendlauncher-core/d8b6351f730177ba\out\selfupdate_test-d8b6351f730177ba.exe)
+
+running 2 tests
+test version_compare_is_numeric ... ok
+test check_and_download ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\server_test.rs (target\debug\build\friendlauncher-core/2f7877b02ee8334a\out\server_test-2f7877b02ee8334a.exe)
+
+running 6 tests
+test percent_decoding ... ok
+test api_method_rules ... ok
+test security_token_and_host ... ok
+test api_state_poll_ping ... ok
+test settings_save_and_validate ... ok
+test static_files_and_csp ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\stage2_test.rs (target\debug\build\friendlauncher-core/86c6ab6fdf331997\out\stage2_test-86c6ab6fdf331997.exe)
+
+running 5 tests
+test screenshots ... ok
+test instances_crud ... ok
+test mods_list_toggle_delete ... ok
+test http_upload_and_images ... ok
+test worlds_and_backup ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\stage3_test.rs (target\debug\build\friendlauncher-core/3d6713d2a5198c8a\out\stage3_test-3d6713d2a5198c8a.exe)
+
+running 5 tests
+test inherits_and_args ... ok
+test neoforge_prism_versions_and_fallback ... ok
+test sha_mismatch_fails_and_leaves_no_file ... ok
+test version_lists ... ok
+test game_files_full_install ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests\stage4_test.rs (target\debug\build\friendlauncher-core/12e2d7efd8eaca36\out\stage4_test-12e2d7efd8eaca36.exe)
+
+running 5 tests
+test ensure_fresh_microsoft_expiry ... ok
+test split_args_quotes ... ok
+test java_runtime_download ... ok
+test prepare_game_fabric_and_ely ... ok
+test pump_collects_output_and_code ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests\stage5_test.rs (target\debug\build\friendlauncher-core/17ea4613cd9d5205\out\stage5_test-17ea4613cd9d5205.exe)
+
+running 4 tests
+test browser_login_error_and_cancel ... ok
+test refresh_and_ely ... ok
+test skin_library_and_profile ... ok
+test browser_login_with_pkce_and_wrong_state ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests\stage6a_test.rs (target\debug\build\friendlauncher-core/8cd830f01226538d\out\stage6a_test-8cd830f01226538d.exe)
+
+running 5 tests
+test curseforge_key_search_install_and_blocked ... ok
+test import_curseforge_pack_with_blocked_file ... ok
+test import_mrpack_trusted_hosts_and_rollback ... ok
+test modrinth_search_install_with_deps_and_updates ... ok
+test export_import_roundtrip_and_prism ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
+
+     Running tests\stage7_test.rs (target\debug\build\friendlauncher-core/99b68f51ab5de8f7\out\stage7_test-99b68f51ab5de8f7.exe)
+
+running 2 tests
+test theme_is_validated ... ok
+test applog_writes_files ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\style_test.rs (target\debug\build\friendlauncher-core/616d1e6f81e30ba0\out\style_test-616d1e6f81e30ba0.exe)
+
+running 8 tests
+test style_can_be_combined_with_event ... ok
+test known_styles_are_kept ... ok
+test all_seasons_and_holidays_are_accepted ... ok
+test news_drops_drafts_and_service_lines ... ok
+test ui_state_keys_are_validated ... ok
+test unknown_or_non_string_style_is_rejected ... ok
+test update_notes_have_no_service_lines ... ok
+test wipe_removes_folders_but_keeps_files ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\tags_test.rs (target\debug\build\friendlauncher-core/623c10ebdf55b0ce\out\tags_test-623c10ebdf55b0ce.exe)
+
+running 3 tests
+test no_tags_keeps_old_behaviour ... ok
+test bad_tags_are_dropped ... ok
+test tags_become_separate_and_conditions ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests friendlauncher_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== сеть ===
+warning: method `select_account` is never used
+   --> core\src\api.rs:505:8
+    |
+305 | impl Api {
+    | -------- method in this implementation
+...
+505 |     fn select_account(&self, uuid: &str) {
+    |        ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `friendlauncher-core` (lib) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.45s
+     Running tests\room_net.rs (target\debug\build\friendlauncher-core/eb6120ff578a3156\out\room_net-eb6120ff578a3156.exe)
+
+running 1 test
+test tunnel_end_to_end ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 1.13s
+
+=== сборка ===
+warning: method `select_account` is never used
+   --> core\src\api.rs:505:8
+    |
+305 | impl Api {
+    | -------- method in this implementation
+...
+505 |     fn select_account(&self, uuid: &str) {
+    |        ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `friendlauncher-core` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 7m 13s
