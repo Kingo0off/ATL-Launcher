@@ -132,6 +132,14 @@ fn png(w: u32, h: u32) -> Vec<u8> {
 
 #[test]
 fn skin_library_and_profile() {
+    let hash = "a".repeat(64);
+    assert_eq!(skins::cape_texture_url(&hash).unwrap(), format!("https://textures.minecraft.net/texture/{}", hash));
+    assert!(skins::cape_texture_url("https://example.com/").is_none());
+    assert!(skins::cape_texture_url("../private").is_none());
+    assert!(skins::cape_texture_url(&"z".repeat(64)).is_none());
+    assert!(friendlauncher_core::api::GET_OK.contains(&"capetexture"));
+    let api = friendlauncher_core::api::Api::new(tmp("cape_invalid"));
+    assert!(matches!(api.call_out("capetexture", &json!({"hash":"../private"})), Ok(friendlauncher_core::api::Out::Missing)));
     let root = tmp("skins");
     assert!(skins::add(&root, "bad", b"hello", "classic").is_err());
     assert!(skins::add(&root, "big", &png(128, 128), "classic").unwrap_err().contains("128"));

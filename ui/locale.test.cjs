@@ -38,33 +38,56 @@ assert.match(skinHTML,/data-act="skin-upload"/);assert.match(skinHTML,/data-act=
 assert.match(skinHTML,/id="skin-file"/);assert.match(skinHTML,/id="skins-box"/);
 assert.match(source,/r\.name === 'skins'.*loadSkins\(\)/);
 assert.doesNotMatch(source,/r\.name === 'skins'\)\.replace/);
-const listeners={};let painted=0;
-const drawing={clearRect(){},save(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){},setTransform(){},translate(){},scale(){},drawImage(){painted++},restore(){}};
+const listeners={};let painted=0,lastFrame=null;
+const texture={width:64,height:64,data:new Uint8ClampedArray(64*64*4)};
+const drawing={createImageData:(w,h)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)}),putImageData(frame){painted++;lastFrame=frame}};
 const canvas={dataset:{skin:'sample.png',variant:'classic',k:'5'},width:0,height:0,classList:{add(){},remove(){}},
   getContext:()=>drawing,addEventListener:(name,fn)=>{listeners[name]=fn},setPointerCapture(){}};
-class FakeImage { constructor(){this.naturalHeight=64} set src(value){this.onload()} }
-const viewer={Image:FakeImage,document:{},tr:(ru,en)=>en,$$:()=>[canvas],console};vm.createContext(viewer);
+class FakeImage { constructor(){this.naturalWidth=64;this.naturalHeight=64} set src(value){this.onload()} }
+const viewer={Image:FakeImage,document:{createElement:()=>({width:0,height:0,getContext:()=>({drawImage(){},getImageData:()=>texture})})},tr:(ru,en)=>en,$$:()=>[canvas],console};vm.createContext(viewer);
 vm.runInContext(section('/* Minecraft skin viewer:', '\nfunction skinAcc()'),viewer);
 assert.equal(vm.runInContext('skin3dFaces(false,true).length',viewer),72);
 assert.equal(vm.runInContext('skin3dFaces(false,false).length',viewer),42);
+assert.equal(vm.runInContext("skin3dFaces(false,true,true).filter(f=>f.texture==='cape').length",viewer),6);
 assert.equal(vm.runInContext('skin3dFaces(true,true).filter(f=>f.outer).length',viewer),36);
 assert.equal(vm.runInContext("skin3dFaces(false,false).every(f=>f.uv[1]+f.uv[3]<=32)",viewer),true);
 assert.equal(vm.runInContext("skin3dFaces(true,true).find(f=>f.name==='front'&&f.uv[0]===44&&f.uv[1]===20).uv[2]",viewer),3);
 assert.equal(vm.runInContext("skin3dFaces(false,true).find(f=>f.name==='front'&&f.uv[0]===44&&f.uv[1]===20).uv[2]",viewer),4);
 assert(vm.runInContext('skin3dRotate([0,0,-1],Math.PI,0)[2]',viewer)>.99);
+// Blue base faces and a red back-of-head outer layer: both must remain visible from behind.
+const fillUv=(uv,rgba)=>{for(let y=uv[1];y<uv[1]+uv[3];y++)for(let x=uv[0];x<uv[0]+uv[2];x++)texture.data.set(rgba,(y*64+x)*4)};
+const faces=vm.runInContext('skin3dFaces(false,true)',viewer);
+faces.filter(f=>!f.outer).forEach(f=>fillUv(f.uv,[20,40,220,255]));
+const backOverlay=faces.find(f=>f.outer&&f.name==='back'&&f.uv[0]===56&&f.uv[1]===8);
+assert(backOverlay);fillUv(backOverlay.uv,[240,20,20,255]);
 vm.runInContext('hydrateSkins()',viewer);assert(painted>0);assert.equal(canvas.width,120);assert.equal(canvas.height,180);
+canvas._skinYaw=Math.PI;canvas._skinPitch=0;vm.runInContext("drawSkin(argumentsCanvas,argumentsImage,false,5)",Object.assign(viewer,{argumentsCanvas:canvas,argumentsImage:canvas._skinImage}));
+let red=0,blue=0;for(let i=0;i<lastFrame.data.length;i+=4){if(lastFrame.data[i]>200&&lastFrame.data[i+2]<50)red++;if(lastFrame.data[i+2]>200&&lastFrame.data[i]<50)blue++;}
+assert(red>50,'back outer layer should be visible');assert(blue>50,'base layer should remain visible');
+const capePixels={width:64,height:32,data:new Uint8ClampedArray(64*32*4)};
+for(let y=1;y<17;y++)for(let x=12;x<22;x++)capePixels.data.set([10,230,30,255],(y*64+x)*4);
+const capeImg={naturalWidth:64,naturalHeight:32};viewer.capeImg=capeImg;viewer.capePixels=capePixels;
+vm.runInContext('skin3dPixelCache.set(capeImg,capePixels)',viewer);canvas._capeImage=capeImg;
+vm.runInContext("drawSkin(argumentsCanvas,argumentsImage,false,5)",viewer);
+let green=0;for(let i=0;i<lastFrame.data.length;i+=4)if(lastFrame.data[i+1]>200&&lastFrame.data[i]<50)green++;
+assert(green>50,'active cape texture should be visible from behind');canvas._capeImage=null;
+canvas._skinYaw=.38;canvas._skinPitch=-.12;
 const oldPainted=painted;listeners.pointerdown({button:0,pointerId:1,clientX:10,clientY:10,stopPropagation(){}});
-listeners.pointermove({pointerId:1,clientX:30,clientY:15});assert(painted>oldPainted);assert(canvas._skinYaw>.38);
+listeners.pointermove({pointerId:1,clientX:30,clientY:5});assert(painted>oldPainted);assert(canvas._skinYaw>.38);assert(canvas._skinPitch>-.12,'dragging up must invert the previous pitch direction');
 listeners.pointerup({pointerId:1});assert.equal(canvas._skinDrag,null);
 (async()=>{
   skinState.st.accounts=[{uuid:'first',type:'ms',name:'First'},{uuid:'second',type:'ms',name:'Second'}];
   const first=vm.runInContext('loadSkins()',skinContext);
   skinState.sk.uuid='second';
   const second=vm.runInContext('loadSkins()',skinContext);
-  calls[2].resolve({skins:[]});calls[3].resolve({name:'Second',variant:'classic',skin_url:'',capes:[]});await second;
+  const hash='a'.repeat(64);
+  calls[2].resolve({skins:[]});calls[3].resolve({name:'Second',variant:'classic',skin_url:'',capes:[{id:'one',alias:'Example cape',url:'http://textures.minecraft.net/texture/'+hash,active:true}]});await second;
   calls[0].resolve({skins:[{id:'stale'}]});calls[1].resolve({name:'First',variant:'slim',skin_url:'',capes:[]});await first;
   assert.equal(skinState.sk.uuid,'second');assert.equal(skinState.sk.profile.name,'Second');
   assert.equal(skinState.sk.list.length,0);assert.match(skinBox.innerHTML,/Second/);
+  assert.match(skinBox.innerHTML,/class="cape-thumb"/);assert.match(skinBox.innerHTML,/data-act="cape-set"/);
+  assert.match(skinBox.innerHTML,/data-cape="api\/capetexture\?hash=/);
+  assert.equal(vm.runInContext("capeTextureUrl({url:'https://evil.example/texture/"+hash+"'})",skinContext),'');
   console.log('Skins page and account switching OK');
 })().catch(err=>{console.error(err);process.exitCode=1;});
 

@@ -9,6 +9,14 @@ pub const TEXTURE_HOST: &str = "textures.minecraft.net";
 pub const MAX_SKIN: usize = 200_000;
 const PNG_SIG: &[u8] = b"\x89PNG\r\n\x1a\n";
 
+/// Разрешаем только хеши публичных текстур Mojang, без произвольного URL.
+pub fn cape_texture_url(hash: &str) -> Option<String> {
+    if !(32..=128).contains(&hash.len()) || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(format!("https://{}/texture/{}", TEXTURE_HOST, hash))
+}
+
 fn skin_dir(root: &Path) -> PathBuf {
     root.join("skins")
 }

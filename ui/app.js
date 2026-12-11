@@ -1143,9 +1143,9 @@ function shotViewer(i) {
 /* ====================== скины ====================== */
 // рисуем скин спереди: голова, тело, руки, ноги и второй слой
 /* Minecraft skin viewer: orthographic cuboids with per-face UVs and outer layers. */
-function skin3dFaces(slim, modern) {
+function skin3dFaces(slim, modern, withCape = false) {
   const faces = [], arm = slim ? 3 : 4;
-  function cube(x0, y0, z0, width, height, depth, u, v, inflate, mirror) {
+  function cube(x0, y0, z0, width, height, depth, u, v, inflate, mirror, texture = 'skin') {
     const x1 = x0 + width + inflate, y1 = y0 + height + inflate, z1 = z0 + depth + inflate;
     x0 -= inflate; y0 -= inflate; z0 -= inflate;
     const p = (x,y,z) => [x,y,z];
@@ -1161,7 +1161,7 @@ function skin3dFaces(slim, modern) {
       let uv=uv0;
       if (mirror && name === 'right') uv=specs[3][3];
       if (mirror && name === 'left') uv=specs[2][3];
-      faces.push({name,normal,points,uv,mirror:!!mirror,outer:inflate>0});
+      faces.push({name,normal,points,uv,mirror:!!mirror,outer:inflate>0,texture});
     }
   }
   // X is screen-right, Y down, Z toward the viewer. Atlas positions use Minecraft's 64px layout.
@@ -1178,6 +1178,7 @@ function skin3dFaces(slim, modern) {
     cube(-4,20,-2,4,12,4,0,32,.25,false);
     cube(0,20,-2,4,12,4,0,48,.25,false);
   }
+  if (withCape) cube(-5,8,-3.15,10,16,1,0,0,0,false,'cape');
   return faces;
 }
 function skin3dRotate([x,y,z], yaw, pitch) {
@@ -1185,27 +1186,66 @@ function skin3dRotate([x,y,z], yaw, pitch) {
   const xx=x*cy+z*sy, zz=-x*sy+z*cy;
   return [xx,y*cp-zz*sp,y*sp+zz*cp];
 }
+// Cache decoded texture pixels; all textures come from the local launcher server.
+const skin3dPixelCache = new WeakMap();
+function skin3dPixels(img) {
+  if (skin3dPixelCache.has(img)) return skin3dPixelCache.get(img);
+  const c=document.createElement('canvas'); c.width=img.naturalWidth; c.height=img.naturalHeight;
+  const g=c.getContext('2d'); g.drawImage(img,0,0);
+  const pixels=g.getImageData(0,0,c.width,c.height);
+  skin3dPixelCache.set(img,pixels); return pixels;
+}
+// Render visible faces with a per-pixel depth buffer so transparent outer layers
+// cannot be hidden behind another face when the model is turned around.
+function skin3dRaster(projected, skin, cape, width, height, k, output) {
+  const depth=new Float32Array(width*height); depth.fill(-Infinity);
+  const pixel=output.data;
+  const ordered=projected.slice().sort((a,b)=>a.depth-b.depth);
+  function paint(f) {
+    const texture=f.texture==='cape'?cape:skin; if(!texture)return;
+    const [a,b,c]=f.points, ax=(b[0]-a[0])*k, ay=(b[1]-a[1])*k, bx=(c[0]-a[0])*k, by=(c[1]-a[1])*k;
+    const det=ax*by-ay*bx; if(Math.abs(det)<.00001)return;
+    const ox=width/2+a[0]*k, oy=height/2+a[1]*k;
+    const xs=[ox,ox+ax,ox+bx,ox+ax+bx], ys=[oy,oy+ay,oy+by,oy+ay+by];
+    const minX=Math.max(0,Math.floor(Math.min(...xs))),maxX=Math.min(width-1,Math.ceil(Math.max(...xs)));
+    const minY=Math.max(0,Math.floor(Math.min(...ys))),maxY=Math.min(height-1,Math.ceil(Math.max(...ys)));
+    const [tx,ty,tw,th]=f.uv;
+    for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++) {
+      const dx=x+.5-ox,dy=y+.5-oy, u=(dx*by-dy*bx)/det,v=(ax*dy-ay*dx)/det;
+      if(u<0||u>=1||v<0||v>=1)continue;
+      const z=a[2]+(b[2]-a[2])*u+(c[2]-a[2])*v, idx=y*width+x;
+      if(z<=depth[idx]+.00001)continue;
+      const col=Math.floor(u*tw),sx=tx+(f.mirror?tw-1-col:col),sy=ty+Math.floor(v*th);
+      if(sx<0||sy<0||sx>=texture.width||sy>=texture.height)continue;
+      const si=(sy*texture.width+sx)*4, alpha=texture.data[si+3];if(!alpha)continue;
+      const di=idx*4,sa=alpha/255,da=pixel[di+3]/255,out=sa+da*(1-sa);
+      for(let ch=0;ch<3;ch++)pixel[di+ch]=(texture.data[si+ch]*sa+pixel[di+ch]*da*(1-sa))/out;
+      pixel[di+3]=out*255;depth[idx]=z;
+    }
+  }
+  // First render solid skin and cape, then transparent outer clothing.
+  ordered.filter(f=>!f.outer).forEach(paint);
+  ordered.filter(f=>f.outer).forEach(paint);
+}
 function drawSkin(canvas, img, slim, k) {
-  const width=24*k, height=36*k;
-  if (canvas.width!==width || canvas.height!==height) { canvas.width=width; canvas.height=height; }
-  const ctx=canvas.getContext('2d'); if (!ctx) return;
-  ctx.clearRect(0,0,width,height); ctx.imageSmoothingEnabled=false;
-  const yaw=canvas._skinYaw ?? .38, pitch=canvas._skinPitch ?? -.12;
-  const projected=skin3dFaces(slim, img.naturalHeight>=64).map(face=>{
+  const width=24*k,height=36*k;
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+  const ctx=canvas.getContext('2d'); if(!ctx)return;
+  const yaw=canvas._skinYaw??.38,pitch=canvas._skinPitch??-.12;
+  const faces=skin3dFaces(slim,img.naturalHeight>=64,!!canvas._capeImage).map(face=>{
     const normal=skin3dRotate(face.normal,yaw,pitch);
     const points=face.points.map(([x,y,z])=>skin3dRotate([x,y-16,z],yaw,pitch));
     return {...face,normal,points,depth:(points[1][2]+points[2][2])/2};
-  }).filter(face=>face.normal[2]>.0001).sort((a,b)=>a.depth-b.depth);
-  for (const f of projected) {
-    const pts=f.points.map(([x,y])=>[width/2+x*k,height/2+y*k]);
-    const [a,b,c]=pts, d=[b[0]+c[0]-a[0],b[1]+c[1]-a[1]];
-    const [u,v,w,h]=f.uv;
-    ctx.save(); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...d); ctx.lineTo(...c); ctx.closePath(); ctx.clip();
-    ctx.setTransform((b[0]-a[0])/w,(b[1]-a[1])/w,(c[0]-a[0])/h,(c[1]-a[1])/h,a[0],a[1]);
-    if (f.mirror) { ctx.translate(w,0); ctx.scale(-1,1); }
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(img,u,v,w,h,0,0,w,h); ctx.restore();
-  }
+  }).filter(face=>face.normal[2]>.0001);
+  const output=ctx.createImageData(width,height);
+  skin3dRaster(faces,skin3dPixels(img),canvas._capeImage?skin3dPixels(canvas._capeImage):null,width,height,k,output);
+  ctx.putImageData(output,0,0);
+}
+const capeImageCache = new Map();
+function loadCapeImage(src) {
+  if(capeImageCache.has(src))return capeImageCache.get(src);
+  const task=new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Cape unavailable'));img.src=src;});
+  capeImageCache.set(src,task);task.catch(()=>{if(capeImageCache.get(src)===task)capeImageCache.delete(src)});return task;
 }
 function hydrateSkins(root = document) {
   $$('canvas[data-skin]', root).forEach(cv => {
@@ -1214,10 +1254,15 @@ function hydrateSkins(root = document) {
       cv.title=tr('Перетащи, чтобы повернуть модель', 'Drag to rotate the model');
       const redraw=()=>{ if (cv._skinImage) drawSkin(cv,cv._skinImage,cv.dataset.variant==='slim',+cv.dataset.k||6); };
       cv.addEventListener('pointerdown', e=>{ if(e.button!==0) return; e.stopPropagation(); cv._skinDrag={id:e.pointerId,x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId); cv.classList.add('rotating'); });
-      cv.addEventListener('pointermove', e=>{ const p=cv._skinDrag; if(!p||p.id!==e.pointerId) return; cv._skinYaw=(cv._skinYaw??.38)+(e.clientX-p.x)*.012; cv._skinPitch=Math.max(-.8,Math.min(.8,(cv._skinPitch??-.12)+(e.clientY-p.y)*.01)); p.x=e.clientX;p.y=e.clientY; redraw(); });
+      cv.addEventListener('pointermove', e=>{ const p=cv._skinDrag; if(!p||p.id!==e.pointerId) return; cv._skinYaw=(cv._skinYaw??.38)+(e.clientX-p.x)*.012; cv._skinPitch=Math.max(-.8,Math.min(.8,(cv._skinPitch??-.12)-(e.clientY-p.y)*.01)); p.x=e.clientX;p.y=e.clientY; redraw(); });
       const end=e=>{ if(cv._skinDrag?.id===e.pointerId){cv._skinDrag=null;cv.classList.remove('rotating');} };
       cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);cv.addEventListener('lostpointercapture',end);
-      cv.addEventListener('keydown',e=>{ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();e.stopPropagation(); if(e.key==='ArrowLeft')cv._skinYaw=(cv._skinYaw??.38)-.15;if(e.key==='ArrowRight')cv._skinYaw=(cv._skinYaw??.38)+.15;if(e.key==='ArrowUp')cv._skinPitch=Math.max(-.8,(cv._skinPitch??-.12)-.1);if(e.key==='ArrowDown')cv._skinPitch=Math.min(.8,(cv._skinPitch??-.12)+.1);redraw(); });
+      cv.addEventListener('keydown',e=>{ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();e.stopPropagation(); if(e.key==='ArrowLeft')cv._skinYaw=(cv._skinYaw??.38)-.15;if(e.key==='ArrowRight')cv._skinYaw=(cv._skinYaw??.38)+.15;if(e.key==='ArrowUp')cv._skinPitch=Math.min(.8,(cv._skinPitch??-.12)+.1);if(e.key==='ArrowDown')cv._skinPitch=Math.max(-.8,(cv._skinPitch??-.12)-.1);redraw(); });
+    }
+    const capeSrc=cv.dataset.cape||'';
+    if(cv._capeSrc!==capeSrc){
+      cv._capeSrc=capeSrc;cv._capeImage=null;
+      if(capeSrc)loadCapeImage(capeSrc).then(img=>{if(cv._capeSrc!==capeSrc)return;cv._capeImage=img;if(cv._skinImage)drawSkin(cv,cv._skinImage,cv.dataset.variant==='slim',+cv.dataset.k||6);}).catch(()=>{});
     }
     if (cv.dataset.done === cv.dataset.skin) return;
     cv.dataset.done = cv.dataset.skin;
@@ -1231,6 +1276,10 @@ function hydrateSkins(root = document) {
 function skinAcc() {
   const ms = S.st.accounts.filter(a => a.type === 'ms');
   return ms.find(a => a.uuid === S.sk?.uuid) || ms.find(a => a.uuid === S.st.selected) || ms[0] || null;
+}
+function capeTextureUrl(cape) {
+  const match=/^https?:\/\/textures\.minecraft\.net\/texture\/([a-f0-9]{32,128})$/i.exec(cape?.url||'');
+  return match ? 'api/capetexture?hash='+enc(match[1]) : '';
 }
 function skinsHTML() {
   return `<div class="page"><div class="page-head"><div><h1>${tr('Скины', 'Skins')}</h1><p class="sub">${tr('Скины и плащи Minecraft · Перетащи модель, чтобы повернуть', 'Minecraft skins and capes · Drag a model to rotate')}</p></div><div class="head-actions"><button class="btn" data-act="skin-lookup">${ic('search', 16)} ${tr('Найти по нику', 'Find by username')}</button><button class="btn primary" data-act="skin-upload">${ic('plus', 16)} ${tr('Загрузить скин', 'Upload skin')}</button><input id="skin-file" type="file" accept="image/png,.png" hidden></div></div><div id="skins-box"><div class="empty"><span class="spin"></span></div></div></div>`;
@@ -1247,7 +1296,8 @@ async function loadSkins(full = true) {
   K.loading = false; drawSkins();
 }
 function skinCard(s) {
-  return `<article class="skin"><div class="skin-view"><canvas data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"5\" aria-label=\"Скин ","\" data-k=\"5\" aria-label=\"Skin ")}${esc(s.name)}"></canvas></div>
+  const cape=capeTextureUrl(S.sk?.profile?.capes?.find(c=>c.active));
+  return `<article class="skin"><div class="skin-view"><canvas data-cape="${esc(cape)}" data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"5\" aria-label=\"Скин ","\" data-k=\"5\" aria-label=\"Skin ")}${esc(s.name)}"></canvas></div>
     <div class="skin-info"><b title="${esc(s.name)}">${esc(s.name)}</b><span class="chip">${s.variant === 'slim' ? tr("Тонкие руки","Slim arms") : tr("Обычные руки","Classic arms")}</span></div>
     <div class="skin-btns"><button class="btn primary sm" data-act="skin-apply" data-id="${esc(s.id)}" ${S.sk.busy ? 'disabled' : ''}${tr(">Надеть</button><button class=\"btn sm sq\" data-act=\"skin-edit\" data-id=\"",">Put on</button><button class=\"btn sm sq\" data-act=\"skin-edit\" data-id=\"")}${esc(s.id)}${tr("\" title=\"Изменить\">","\" title=\"Change\">")}${ic('sliders', 15)}</button></div></article>`;
 }
@@ -1262,8 +1312,10 @@ function drawSkins() {
       <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${ic('plus')}${tr(" Войти через Microsoft</button>"," Login with Microsoft</button>")}${ely ? `<button class="btn" data-act="open-url" data-url="https://ely.by/skins">${ic('link', 15)}${tr(" Скины Ely.by</button>"," Skins Ely.by</button>")}` : ''}</div></div>`;
   } else {
     const P = K.profile;
-    const capes = P?.capes?.length ? `${tr("<div class=\"capes\"><span class=\"hint\">Плащ</span><div class=\"seg\"><button data-act=\"cape-set\" data-id=\"\" class=\"","<div class=\"capes\"><span class=\"hint\">Cape</span><div class=\"seg\"><button data-act=\"cape-set\" data-id=\"\" class=\"")}${P.capes.some(c => c.active) ? '' : 'on'}${tr("\">Без плаща</button>","\">Without a cape</button>")}${P.capes.map(c => `<button data-act="cape-set" data-id="${esc(c.id)}" class="${c.active ? 'on' : ''}">${esc(c.alias)}</button>`).join('')}</div></div>` : '';
-    top = `<div class="panel current"><div class="cur-view">${P ? `<canvas data-skin="api/skinurl?uuid=${enc(acc.uuid)}&t=${P.skin_url ? enc(P.skin_url.slice(-12)) : 'x'}" data-variant="${P.variant}${tr("\" data-k=\"9\" aria-label=\"Текущий скин\"></canvas>","\" data-k=\"9\" aria-label=\"Current skin\"></canvas>")}` : (K.loading ? '<span class="spin"></span>' : '')}</div>
+    const activeCape=P?.capes?.find(c=>c.active);
+    const capes = P?.capes?.length ? `<div class="capes"><span class="hint">${tr('Плащ','Cape')}</span><div class="cape-grid"><button type="button" class="cape-option ${activeCape?'':'on'}" data-act="cape-set" data-id="" aria-pressed="${!activeCape}" ${K.busy?'disabled':''}><span class="cape-none">×</span><span>${tr('Нет','None')}</span></button>${P.capes.map(c=>{const src=capeTextureUrl(c);return `<button type="button" class="cape-option ${c.active?'on':''}" data-act="cape-set" data-id="${esc(c.id)}" title="${esc(c.alias)}" aria-label="${esc(c.alias)}" aria-pressed="${!!c.active}" ${K.busy?'disabled':''}>${src?`<span class="cape-thumb" style="background-image:url(&quot;${esc(src)}&quot;)"></span>`:'<span class="cape-none">?</span>'}<span class="cape-name">${esc(c.alias)}</span></button>`}).join('')}</div></div>` : '';
+
+    top = `<div class="panel current"><div class="cur-view">${P ? `<canvas data-cape="${esc(capeTextureUrl(activeCape))}" data-skin="api/skinurl?uuid=${enc(acc.uuid)}&t=${P.skin_url ? enc(P.skin_url.slice(-12)) : 'x'}" data-variant="${P.variant}${tr("\" data-k=\"9\" aria-label=\"Текущий скин\"></canvas>","\" data-k=\"9\" aria-label=\"Current skin\"></canvas>")}` : (K.loading ? '<span class="spin"></span>' : '')}</div>
       <div class="cur-info"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2>${esc(acc.name)}</h2>${ms.length > 1 ? `${tr("<select id=\"skin-acc\" aria-label=\"Аккаунт\">","<select id=\"skin-acc\" aria-label=\"Account\">")}${ms.map(a => `<option value="${esc(a.uuid)}" ${a.uuid === acc.uuid ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>` : ''}</div>
         <p class="hint">${K.loading ? tr("Загружаю профиль…","Loading profile...") : P ? (P.skin_url ? `${tr("Сейчас надет скин с ","Currently wearing skin with ")}${P.variant === 'slim' ? tr("тонкими","slim") : tr("обычными","classic")}${tr(" руками"," arms")}` : tr("Сейчас надет стандартный скин","Currently wearing the standard skin")) : ''}</p>
         ${K.err ? `<div class="note warn" style="margin-top:12px">${esc(K.err)}</div>` : ''}${capes}
@@ -1276,9 +1328,10 @@ function drawSkins() {
 }
 function skinEdit(id) {
   const s = (S.sk.list || []).find(x => x.id === id); if (!s) return;
+  const cape=capeTextureUrl(S.sk?.profile?.capes?.find(c=>c.active));
   modal({
     title: tr("Скин","Skin"),
-    body: `<div style="display:flex;gap:20px;align-items:flex-start"><div class="skin-view big"><canvas data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Название</span><input id=\"sk-name\" value=\"","\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Name</span><input id=\"sk-name\" value=\"")}${esc(s.name)}${tr("\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Руки</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"","\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Hands</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"")}${s.variant === 'classic' ? 'on' : ''}${tr("\">Обычные (Steve)</button><button data-v=\"slim\" class=\"","\">Regular (Steve)</button><button data-v=\"slim\" class=\"")}${s.variant === 'slim' ? 'on' : ''}${tr("\">Тонкие (Alex)</button></div>\n      <small>Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.</small></div></div></div>","\">Thin (Alex)</button></div>\n      <small>If a skin's arms look cropped or have a black stripe, switch this option.</small></div></div></div>")}`,
+    body: `<div style="display:flex;gap:20px;align-items:flex-start"><div class="skin-view big"><canvas data-cape="${esc(cape)}" data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Название</span><input id=\"sk-name\" value=\"","\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Name</span><input id=\"sk-name\" value=\"")}${esc(s.name)}${tr("\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Руки</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"","\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Hands</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"")}${s.variant === 'classic' ? 'on' : ''}${tr("\">Обычные (Steve)</button><button data-v=\"slim\" class=\"","\">Regular (Steve)</button><button data-v=\"slim\" class=\"")}${s.variant === 'slim' ? 'on' : ''}${tr("\">Тонкие (Alex)</button></div>\n      <small>Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.</small></div></div></div>","\">Thin (Alex)</button></div>\n      <small>If a skin's arms look cropped or have a black stripe, switch this option.</small></div></div></div>")}`,
     foot: `<button class="btn danger" id="sk-del">${ic('trash', 16)}${tr("Удалить</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"sk-ok\">Сохранить</button>","Delete</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"sk-ok\">Save</button>")}`,
     onMount: m => {
       hydrateSkins(m);

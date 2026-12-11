@@ -210,7 +210,7 @@ pub enum Out {
 }
 
 /// Методы, которые можно вызывать запросом GET (остальные только POST).
-pub const GET_OK: [&str; 10] = ["state", "poll", "log", "modicon", "ping", "latest_log", "shot", "skinimg", "skinurl", "insticon"];
+pub const GET_OK: [&str; 11] = ["state", "poll", "log", "modicon", "ping", "latest_log", "shot", "skinimg", "skinurl", "insticon", "capetexture"];
 pub const SUBFOLDERS: [&str; 9] = ["", "mods", "saves", "logs", "resourcepacks", "shaderpacks", "screenshots", "backups", "config"];
 pub const MAX_UPLOAD: [(&str, u64); 4] = [("import", 4 << 30), ("content", 1 << 29), ("skin", 1 << 20), ("icon", 2 << 20)];
 
@@ -661,6 +661,11 @@ impl Api {
                 Some(b) => Out::Image(b, "image/png"),
                 None => Out::Missing,
             }),
+            "capetexture" => {
+                let png = crate::skins::cape_texture_url(popt(p, "hash"))
+                    .and_then(|url| crate::skins::fetch_texture(&url).ok());
+                Ok(match png { Some(b) => Out::Image(b, "image/png"), None => Out::Missing })
+            }
             "skinurl" => {
                 // Текущий скин аккаунта через лаунчер, чтобы страница не ходила на чужие сайты.
                 let png = (|| -> Option<Vec<u8>> {

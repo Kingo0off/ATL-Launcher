@@ -1183,3 +1183,13 @@ html[data-style=vapor] ::selection { background:#ff71ce; color:#2a0a4a; }
 
 .avatar canvas { grid-area: 1 / 1; width: 100%; height: 100%; image-rendering: pixelated; }
 .avatar span { grid-area: 1 / 1; }
+
+/* Плащи аккаунта: компактные изображения текстур и выбранное состояние. */
+.cape-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.cape-option { width: 76px; min-height: 120px; padding: 5px; display: grid; grid-template-rows: 88px auto; gap: 5px; justify-items: center; align-items: center; color: var(--text); background: var(--s2); border: 2px solid transparent; border-radius: 10px; cursor: pointer; }
+.cape-option:hover { border-color: var(--line-hi); }
+.cape-option.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.cape-option:disabled { opacity: .6; cursor: default; }
+.cape-thumb { width: 55px; height: 88px; border-radius: 5px; background-repeat: no-repeat; background-size: 640% 200%; background-position: 22.222% 6.25%; image-rendering: pixelated; }
+.cape-none { font-size: 28px; color: var(--muted); }
+.cape-name { max-width: 100%; font-size: 10px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
