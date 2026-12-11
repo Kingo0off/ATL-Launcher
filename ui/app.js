@@ -330,6 +330,82 @@ async function refresh() {
   if (JSON.stringify(th) !== S.themeApplied) { S.themeApplied = JSON.stringify(th); S.theme = th; applyTheme(th); }
 }
 
+/* Custom dropdown uses the original select as the source of truth. */
+let atlSelectOpen = null;
+function closeAtlSelect(restoreFocus = false) {
+  if (!atlSelectOpen) return;
+  const {select, menu, observer} = atlSelectOpen; atlSelectOpen = null;
+  observer.disconnect(); menu.remove(); select.setAttribute('aria-expanded','false');
+  if (restoreFocus && select.isConnected) select.focus();
+}
+function atlSelectPlacement(rect, viewportWidth, viewportHeight) {
+  const margin=8,gap=6,below=Math.max(0,viewportHeight-rect.bottom-gap-margin),above=Math.max(0,rect.top-gap-margin);
+  const down=below>=160||below>=above, available=down?below:above;
+  const width=Math.min(Math.max(rect.width,160),Math.max(1,viewportWidth-2*margin));
+  return {down,width,left:Math.max(margin,Math.min(rect.left,viewportWidth-margin-width)),maxHeight:Math.max(1,Math.min(320,available))};
+}
+function openAtlSelect(select) {
+  if (select.disabled || select.multiple || select.size > 1) return;
+  if (atlSelectOpen?.select === select) { closeAtlSelect(true); return; }
+  closeAtlSelect();
+  const menu=document.createElement('div');menu.className='atl-select-menu';menu.setAttribute('role','listbox');
+  const label=select.getAttribute('aria-label')||select.labels?.[0]?.textContent?.trim();
+  if(label)menu.setAttribute('aria-label',label);
+  let group=null;const options=[...select.options];
+  options.forEach((option,index)=>{
+    const parent=option.parentElement, g=parent?.tagName==='OPTGROUP'?parent:null;
+    if(option.hidden || g?.hidden)return;
+    if(g && g!==group){group=g;const heading=document.createElement('div');heading.className='atl-select-group';heading.textContent=g.label;menu.append(heading);}
+    if(!g)group=null;
+    const item=document.createElement('button');item.type='button';item.className='atl-select-option';item.setAttribute('role','option');
+    item.textContent=option.textContent;item.disabled=option.disabled||!!g?.disabled;item.dataset.index=String(index);
+    item.setAttribute('aria-selected',String(index===select.selectedIndex));if(index===select.selectedIndex)item.classList.add('on');
+    item.addEventListener('click',()=>{
+      if(item.disabled||option.disabled||g?.disabled||!select.isConnected)return;
+      const changed=select.selectedIndex!==index;select.selectedIndex=index;closeAtlSelect(true);
+      if(changed){select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));}
+    });
+    menu.append(item);
+  });
+  const rect=select.getBoundingClientRect(),pos=atlSelectPlacement(rect,innerWidth,innerHeight);
+  menu.style.width=pos.width+'px';menu.style.left=pos.left+'px';menu.style.maxHeight=pos.maxHeight+'px';menu.style.visibility='hidden';
+  document.body.append(menu);
+  const height=menu.getBoundingClientRect().height;
+  menu.style.top=(pos.down?rect.bottom+6:Math.max(8,rect.top-height-6))+'px';menu.style.visibility='';
+  select.setAttribute('aria-haspopup','listbox');select.setAttribute('aria-expanded','true');
+  const observer=new MutationObserver(()=>{if(!select.isConnected)closeAtlSelect();});
+  observer.observe(document.body,{childList:true,subtree:true});
+  atlSelectOpen={select,menu,observer};
+  const selected=menu.querySelector('[aria-selected="true"]:not(:disabled)')||menu.querySelector('button:not(:disabled)');
+  if(selected){selected.focus({preventScroll:true});selected.scrollIntoView({block:'nearest'});}
+}
+document.addEventListener('pointerdown',e=>{
+  const select=e.target.closest?.('select');
+  if(select&&!select.disabled&&!select.multiple&&select.size<=1){e.preventDefault();e.stopPropagation();openAtlSelect(select);return;}
+  if(atlSelectOpen&&!atlSelectOpen.menu.contains(e.target))closeAtlSelect();
+},true);
+// Some WebView2 versions open a native list on mouse click even after pointerdown.
+document.addEventListener('mousedown',e=>{const s=e.target.closest?.('select');if(s&&!s.disabled&&!s.multiple&&s.size<=1)e.preventDefault();},true);
+document.addEventListener('click',e=>{const s=e.target.closest?.('select');if(s&&!s.disabled&&!s.multiple&&s.size<=1){e.preventDefault();e.stopPropagation();}},true);
+document.addEventListener('keydown',e=>{
+  if(atlSelectOpen){
+    const {select,menu}=atlSelectOpen;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeAtlSelect(true);return;}
+    if(e.key==='Tab'){closeAtlSelect(true);return;}
+    const buttons=[...menu.querySelectorAll('button:not(:disabled)')], at=buttons.indexOf(document.activeElement);
+    let next=-1;
+    if(e.key==='ArrowDown')next=Math.min(buttons.length-1,at+1);
+    else if(e.key==='ArrowUp')next=at<0?buttons.length-1:Math.max(0,at-1);
+    else if(e.key==='Home')next=0;else if(e.key==='End')next=buttons.length-1;
+    else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key!==' '){const key=e.key.toLocaleLowerCase();next=buttons.findIndex((b,i)=>i>at&&b.textContent.trim().toLocaleLowerCase().startsWith(key));if(next<0)next=buttons.findIndex(b=>b.textContent.trim().toLocaleLowerCase().startsWith(key));}
+    if(next>=0&&buttons[next]){e.preventDefault();e.stopPropagation();buttons[next].focus({preventScroll:true});buttons[next].scrollIntoView({block:'nearest'});}
+    return;
+  }
+  const s=e.target.closest?.('select');if(s&&!s.disabled&&!s.multiple&&s.size<=1&&['ArrowDown','ArrowUp','Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();openAtlSelect(s);}
+},true);
+document.addEventListener('scroll',e=>{if(atlSelectOpen&&!atlSelectOpen.menu.contains(e.target))closeAtlSelect();},true);
+window.addEventListener('resize',()=>closeAtlSelect());
+
 /* ====================== всплывающие элементы ====================== */
 function toast(text, kind = 'info') {
   const el = document.createElement('div');
@@ -1159,6 +1235,11 @@ function skin3dFaces(slim, modern, withCape = false) {
     ];
     for (const [name,normal,points,uv0] of specs) {
       let uv=uv0;
+      // A cape is rotated 180° relative to the skin: its outside is the first 10×16 face.
+      if (texture === 'cape' && name === 'back') uv=specs[0][3];
+      if (texture === 'cape' && name === 'front') uv=specs[1][3];
+      if (texture === 'cape' && name === 'right') uv=specs[3][3];
+      if (texture === 'cape' && name === 'left') uv=specs[2][3];
       if (mirror && name === 'right') uv=specs[3][3];
       if (mirror && name === 'left') uv=specs[2][3];
       faces.push({name,normal,points,uv,mirror:!!mirror,outer:inflate>0,texture});
@@ -1210,12 +1291,14 @@ function skin3dRaster(projected, skin, cape, width, height, k, output) {
     const minX=Math.max(0,Math.floor(Math.min(...xs))),maxX=Math.min(width-1,Math.ceil(Math.max(...xs)));
     const minY=Math.max(0,Math.floor(Math.min(...ys))),maxY=Math.min(height-1,Math.ceil(Math.max(...ys)));
     const [tx,ty,tw,th]=f.uv;
+    const scaleX=f.texture==='cape'?texture.width/64:1,scaleY=f.texture==='cape'?texture.height/32:1,faceWidth=Math.ceil(tw*scaleX);
     for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++) {
       const dx=x+.5-ox,dy=y+.5-oy, u=(dx*by-dy*bx)/det,v=(ax*dy-ay*dx)/det;
       if(u<0||u>=1||v<0||v>=1)continue;
       const z=a[2]+(b[2]-a[2])*u+(c[2]-a[2])*v, idx=y*width+x;
       if(z<=depth[idx]+.00001)continue;
-      const col=Math.floor(u*tw),sx=tx+(f.mirror?tw-1-col:col),sy=ty+Math.floor(v*th);
+      const col=Math.floor(u*tw*scaleX);
+      const sx=Math.floor(tx*scaleX)+(f.mirror?faceWidth-1-col:col),sy=Math.floor((ty+v*th)*scaleY);
       if(sx<0||sy<0||sx>=texture.width||sy>=texture.height)continue;
       const si=(sy*texture.width+sx)*4, alpha=texture.data[si+3];if(!alpha)continue;
       const di=idx*4,sa=alpha/255,da=pixel[di+3]/255,out=sa+da*(1-sa);
@@ -1236,7 +1319,7 @@ function drawSkin(canvas, img, slim, k) {
     const normal=skin3dRotate(face.normal,yaw,pitch);
     const points=face.points.map(([x,y,z])=>skin3dRotate([x,y-16,z],yaw,pitch));
     return {...face,normal,points,depth:(points[1][2]+points[2][2])/2};
-  }).filter(face=>face.normal[2]>.0001);
+  }).filter(face=>face.outer || face.normal[2]>.0001);
   const output=ctx.createImageData(width,height);
   skin3dRaster(faces,skin3dPixels(img),canvas._capeImage?skin3dPixels(canvas._capeImage):null,width,height,k,output);
   ctx.putImageData(output,0,0);
@@ -1331,7 +1414,7 @@ function skinEdit(id) {
   const cape=capeTextureUrl(S.sk?.profile?.capes?.find(c=>c.active));
   modal({
     title: tr("Скин","Skin"),
-    body: `<div style="display:flex;gap:20px;align-items:flex-start"><div class="skin-view big"><canvas data-cape="${esc(cape)}" data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Название</span><input id=\"sk-name\" value=\"","\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Name</span><input id=\"sk-name\" value=\"")}${esc(s.name)}${tr("\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Руки</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"","\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Hands</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"")}${s.variant === 'classic' ? 'on' : ''}${tr("\">Обычные (Steve)</button><button data-v=\"slim\" class=\"","\">Regular (Steve)</button><button data-v=\"slim\" class=\"")}${s.variant === 'slim' ? 'on' : ''}${tr("\">Тонкие (Alex)</button></div>\n      <small>Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.</small></div></div></div>","\">Thin (Alex)</button></div>\n      <small>If a skin's arms look cropped or have a black stripe, switch this option.</small></div></div></div>")}`,
+    body: `<div style="display:flex;gap:20px;align-items:flex-start"><div class="skin-view big"><canvas data-cape="${esc(cape)}" data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Название</span><input type=\"text\" id=\"sk-name\" value=\"","\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Name</span><input type=\"text\" id=\"sk-name\" value=\"")}${esc(s.name)}${tr("\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Руки</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"","\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Hands</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"")}${s.variant === 'classic' ? 'on' : ''}${tr("\">Обычные (Steve)</button><button data-v=\"slim\" class=\"","\">Regular (Steve)</button><button data-v=\"slim\" class=\"")}${s.variant === 'slim' ? 'on' : ''}${tr("\">Тонкие (Alex)</button></div>\n      <small>Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.</small></div></div></div>","\">Thin (Alex)</button></div>\n      <small>If a skin's arms look cropped or have a black stripe, switch this option.</small></div></div></div>")}`,
     foot: `<button class="btn danger" id="sk-del">${ic('trash', 16)}${tr("Удалить</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"sk-ok\">Сохранить</button>","Delete</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"sk-ok\">Save</button>")}`,
     onMount: m => {
       hydrateSkins(m);
@@ -1344,7 +1427,7 @@ function skinEdit(id) {
 }
 function skinLookup() {
   modal({
-    title: tr("Скин игрока","Player skin"), body: `${tr("<label class=\"fld\"><span>Ник игрока Minecraft</span><input id=\"sk-nick\" placeholder=\"Например, Notch\" maxlength=\"16\" autocomplete=\"off\"><small>Скин добавится в твою библиотеку, потом его можно надеть.</small></label>","<label class=\"fld\"><span>Minecraft player nickname</span><input id=\"sk-nick\" placeholder=\"For example, Notch\" maxlength=\"16\" autocomplete=\"off\"><small>The skin will be added to your library, then you can equip it.</small></label>")}`,
+    title: tr("Скин игрока","Player skin"), body: `${tr("<label class=\"fld\"><span>Ник игрока Minecraft</span><input type=\"text\" id=\"sk-nick\" placeholder=\"Например, Notch\" maxlength=\"16\" autocomplete=\"off\"><small>Скин добавится в твою библиотеку, потом его можно надеть.</small></label>","<label class=\"fld\"><span>Minecraft player nickname</span><input type=\"text\" id=\"sk-nick\" placeholder=\"For example, Notch\" maxlength=\"16\" autocomplete=\"off\"><small>The skin will be added to your library, then you can equip it.</small></label>")}`,
     foot: `${tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"sk-go\">Найти</button>","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"sk-go\">Find</button>")}`,
     onMount: m => {
       const go = async () => { const b = $('#sk-go', m); b.disabled = true; try { await api('skins.lookup', { nick: $('#sk-nick', m).value }); closeModal(); toast(tr("Скин добавлен в библиотеку","Skin added to library"), 'ok'); await loadSkins(false); } catch (e) { toast(e.message, 'error'); b.disabled = false; } };
