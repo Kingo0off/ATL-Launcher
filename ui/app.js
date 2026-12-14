@@ -1217,11 +1217,11 @@ function shotViewer(i) {
 }
 
 /* ====================== скины ====================== */
-// рисуем скин спереди: голова, тело, руки, ноги и второй слой
 /* Minecraft skin viewer: orthographic cuboids with per-face UVs and outer layers. */
 function skin3dFaces(slim, modern, withCape = false) {
   const faces = [], arm = slim ? 3 : 4;
-  function cube(x0, y0, z0, width, height, depth, u, v, inflate, mirror, texture = 'skin') {
+  function cube(part, x0, y0, z0, width, height, depth, u, v, inflate, mirror) {
+    const texture = part === 'cape' ? 'cape' : 'skin';
     const x1 = x0 + width + inflate, y1 = y0 + height + inflate, z1 = z0 + depth + inflate;
     x0 -= inflate; y0 -= inflate; z0 -= inflate;
     const p = (x,y,z) => [x,y,z];
@@ -1242,30 +1242,58 @@ function skin3dFaces(slim, modern, withCape = false) {
       if (texture === 'cape' && name === 'left') uv=specs[2][3];
       if (mirror && name === 'right') uv=specs[3][3];
       if (mirror && name === 'left') uv=specs[2][3];
-      faces.push({name,normal,points,uv,mirror:!!mirror,outer:inflate>0,texture});
+      faces.push({part,name,normal,points,uv,mirror:!!mirror,outer:inflate>0,texture});
     }
   }
   // X is screen-right, Y down, Z toward the viewer. Atlas positions use Minecraft's 64px layout.
-  cube(-4,0,-4,8,8,8,0,0,0,false); cube(-4,0,-4,8,8,8,32,0,.5,false);
-  cube(-4,8,-2,8,12,4,16,16,0,false);
-  cube(-4-arm,8,-2,arm,12,4,40,16,0,false);
-  cube(4,8,-2,arm,12,4,modern?32:40,modern?48:16,0,!modern);
-  cube(-4,20,-2,4,12,4,0,16,0,false);
-  cube(0,20,-2,4,12,4,modern?16:0,modern?48:16,0,!modern);
+  cube('head',-4,0,-4,8,8,8,0,0,0,false); cube('head',-4,0,-4,8,8,8,32,0,.5,false);
+  cube('body',-4,8,-2,8,12,4,16,16,0,false);
+  cube('rightArm',-4-arm,8,-2,arm,12,4,40,16,0,false);
+  cube('leftArm',4,8,-2,arm,12,4,modern?32:40,modern?48:16,0,!modern);
+  cube('legs',-4,20,-2,4,12,4,0,16,0,false);
+  cube('legs',0,20,-2,4,12,4,modern?16:0,modern?48:16,0,!modern);
   if (modern) {
-    cube(-4,8,-2,8,12,4,16,32,.25,false);
-    cube(-4-arm,8,-2,arm,12,4,40,32,.25,false);
-    cube(4,8,-2,arm,12,4,48,48,.25,false);
-    cube(-4,20,-2,4,12,4,0,32,.25,false);
-    cube(0,20,-2,4,12,4,0,48,.25,false);
+    cube('body',-4,8,-2,8,12,4,16,32,.25,false);
+    cube('rightArm',-4-arm,8,-2,arm,12,4,40,32,.25,false);
+    cube('leftArm',4,8,-2,arm,12,4,48,48,.25,false);
+    cube('legs',-4,20,-2,4,12,4,0,32,.25,false);
+    cube('legs',0,20,-2,4,12,4,0,48,.25,false);
   }
-  if (withCape) cube(-5,8,-3.15,10,16,1,0,0,0,false,'cape');
+  if (withCape) cube('cape',-5,8,-3.15,10,16,1,0,0,0,false);
   return faces;
 }
 function skin3dRotate([x,y,z], yaw, pitch) {
   const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
   const xx=x*cy+z*sy, zz=-x*sy+z*cy;
   return [xx,y*cp-zz*sp,y*sp+zz*cp];
+}
+// Model-space joints. Clothing shares its parent's transform, and dragging
+// rotates the entire posed model afterwards. Y grows down, Z points forward.
+function skinIdlePose(seconds, slim) {
+  const phase = seconds * Math.PI / 6;
+  const breath = Math.sin(3 * phase);
+  const lift = .12 * breath;
+  const glance = Math.sin(phase);
+  const look = -.32 * glance ** 5;
+  function joint(cx, cy, cz, yaw, pitch, roll = 0) {
+    const c = Math.cos(roll), s = Math.sin(roll);
+    return ([x,y,z], normal = false) => {
+      const p = normal ? 0 : 1;
+      const [a,b,d] = skin3dRotate([x-p*cx, y-p*cy, z-p*cz], yaw, pitch);
+      return [a*c-b*s+p*cx, a*s+b*c+p*(cy-lift), d+p*cz];
+    };
+  }
+  function shoulder(side) {
+    const swing = .105 * Math.sin(3 * phase - .65) + .035 * Math.sin(2 * phase);
+    return joint(side * (slim ? 5.5 : 6), 9.5, 0, 0, side * swing, -side * (.075 + .047 * breath));
+  }
+  return {
+    body: ([x,y,z], normal) => normal ? [x,y,z] : [x, y-(20-y)*lift/12, z],
+    head: joint(0, 8, 0, look, .033 * breath + .09 * look, .07 * look),
+    rightArm: shoulder(-1),
+    leftArm: shoulder(1),
+    cape: joint(0, 8, -2.65, 0, -.16 - .07 * Math.sin(3 * phase - 1) - .025 * Math.sin(5 * phase)),
+  };
 }
 // Cache decoded texture pixels; all textures come from the local launcher server.
 const skin3dPixelCache = new WeakMap();
@@ -1278,8 +1306,8 @@ function skin3dPixels(img) {
 }
 // Render visible faces with a per-pixel depth buffer so transparent outer layers
 // cannot be hidden behind another face when the model is turned around.
-function skin3dRaster(projected, skin, cape, width, height, k, output) {
-  const depth=new Float32Array(width*height); depth.fill(-Infinity);
+function skin3dRaster(projected, skin, cape, width, height, k, output, depth) {
+  depth.fill(-Infinity);
   const pixel=output.data;
   const ordered=projected.slice().sort((a,b)=>a.depth-b.depth);
   function paint(f) {
@@ -1315,14 +1343,57 @@ function drawSkin(canvas, img, slim, k) {
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
   const ctx=canvas.getContext('2d'); if(!ctx)return;
   const yaw=canvas._skinYaw??.38,pitch=canvas._skinPitch??-.12;
-  const faces=skin3dFaces(slim,img.naturalHeight>=64,!!canvas._capeImage).map(face=>{
-    const normal=skin3dRotate(face.normal,yaw,pitch);
-    const points=face.points.map(([x,y,z])=>skin3dRotate([x,y-16,z],yaw,pitch));
+  const pose=canvas._skinTime == null ? null : skinIdlePose(canvas._skinTime,slim);
+  const modern=img.naturalHeight>=64, withCape=!!canvas._capeImage;
+  let mesh=canvas._skinMesh;
+  if (!mesh || mesh.slim!==slim || mesh.modern!==modern || mesh.withCape!==withCape) {
+    mesh={slim,modern,withCape,faces:skin3dFaces(slim,modern,withCape)};
+    if (pose) canvas._skinMesh=mesh;
+  }
+  const faces=mesh.faces.map(face=>{
+    const move=pose?.[face.part];
+    const normal=skin3dRotate(move ? move(face.normal,true) : face.normal,yaw,pitch);
+    const points=face.points.map(point=>{
+      const [x,y,z]=move ? move(point) : point;
+      return skin3dRotate([x,y-16,z],yaw,pitch);
+    });
     return {...face,normal,points,depth:(points[1][2]+points[2][2])/2};
   }).filter(face=>face.outer || face.normal[2]>.0001);
-  const output=ctx.createImageData(width,height);
-  skin3dRaster(faces,skin3dPixels(img),canvas._capeImage?skin3dPixels(canvas._capeImage):null,width,height,k,output);
+  let buffers=canvas._skinBuffers;
+  if (!buffers || buffers.width!==width || buffers.height!==height) {
+    buffers={width,height,output:ctx.createImageData(width,height),depth:new Float32Array(width*height)};
+    if (pose) canvas._skinBuffers=buffers;
+  } else buffers.output.data.fill(0);
+  const {output,depth}=buffers;
+  skin3dRaster(faces,skin3dPixels(img),canvas._capeImage?skin3dPixels(canvas._capeImage):null,width,height,k,output,depth);
   ctx.putImageData(output,0,0);
+}
+function animateSkin(cv, redraw) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let last = null, elapsed = 0;
+  if (!reduced.matches) cv._skinTime = 0;
+  function frame(now) {
+    if (!cv.isConnected) return;
+    requestAnimationFrame(frame);
+    if (reduced.matches) {
+      if (cv._skinTime != null) { cv._skinTime = null; redraw(); }
+      last = null;
+      return;
+    }
+    if (!cv._skinImage || cv._skinDrag || document.hidden) { last = null; return; }
+    if (last !== null && now - last < 1000 / 30 - .5) return;
+    const bounds = cv.getBoundingClientRect();
+    if (!bounds.height || bounds.bottom <= 0 || bounds.top >= innerHeight ||
+        (cv.dataset.idle === 'profile' && document.querySelector('#modal-root .backdrop'))) {
+      last = null;
+      return;
+    }
+    if (last !== null) elapsed += Math.min(now - last, 100);
+    last = now;
+    cv._skinTime = elapsed / 1000;
+    redraw();
+  }
+  requestAnimationFrame(frame);
 }
 const capeImageCache = new Map();
 function loadCapeImage(src) {
@@ -1336,6 +1407,7 @@ function hydrateSkins(root = document) {
       cv._skinControls=true; cv.tabIndex=0;
       cv.title=tr('Перетащи, чтобы повернуть модель', 'Drag to rotate the model');
       const redraw=()=>{ if (cv._skinImage) drawSkin(cv,cv._skinImage,cv.dataset.variant==='slim',+cv.dataset.k||6); };
+      if (cv.dataset.idle) animateSkin(cv, redraw);
       cv.addEventListener('pointerdown', e=>{ if(e.button!==0) return; e.stopPropagation(); cv._skinDrag={id:e.pointerId,x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId); cv.classList.add('rotating'); });
       cv.addEventListener('pointermove', e=>{ const p=cv._skinDrag; if(!p||p.id!==e.pointerId) return; cv._skinYaw=(cv._skinYaw??.38)+(e.clientX-p.x)*.012; cv._skinPitch=Math.max(-.8,Math.min(.8,(cv._skinPitch??-.12)-(e.clientY-p.y)*.01)); p.x=e.clientX;p.y=e.clientY; redraw(); });
       const end=e=>{ if(cv._skinDrag?.id===e.pointerId){cv._skinDrag=null;cv.classList.remove('rotating');} };
@@ -1398,7 +1470,7 @@ function drawSkins() {
     const activeCape=P?.capes?.find(c=>c.active);
     const capes = P?.capes?.length ? `<div class="capes"><span class="hint">${tr('Плащ','Cape')}</span><div class="cape-grid"><button type="button" class="cape-option ${activeCape?'':'on'}" data-act="cape-set" data-id="" aria-pressed="${!activeCape}" ${K.busy?'disabled':''}><span class="cape-none">×</span><span>${tr('Нет','None')}</span></button>${P.capes.map(c=>{const src=capeTextureUrl(c);return `<button type="button" class="cape-option ${c.active?'on':''}" data-act="cape-set" data-id="${esc(c.id)}" title="${esc(c.alias)}" aria-label="${esc(c.alias)}" aria-pressed="${!!c.active}" ${K.busy?'disabled':''}>${src?`<span class="cape-thumb" style="background-image:url(&quot;${esc(src)}&quot;)"></span>`:'<span class="cape-none">?</span>'}<span class="cape-name">${esc(c.alias)}</span></button>`}).join('')}</div></div>` : '';
 
-    top = `<div class="panel current"><div class="cur-view">${P ? `<canvas data-cape="${esc(capeTextureUrl(activeCape))}" data-skin="api/skinurl?uuid=${enc(acc.uuid)}&t=${P.skin_url ? enc(P.skin_url.slice(-12)) : 'x'}" data-variant="${P.variant}${tr("\" data-k=\"9\" aria-label=\"Текущий скин\"></canvas>","\" data-k=\"9\" aria-label=\"Current skin\"></canvas>")}` : (K.loading ? '<span class="spin"></span>' : '')}</div>
+    top = `<div class="panel current"><div class="cur-view">${P ? `<canvas data-idle="profile" data-cape="${esc(capeTextureUrl(activeCape))}" data-skin="api/skinurl?uuid=${enc(acc.uuid)}&t=${P.skin_url ? enc(P.skin_url.slice(-12)) : 'x'}" data-variant="${P.variant}${tr("\" data-k=\"9\" aria-label=\"Текущий скин\"></canvas>","\" data-k=\"9\" aria-label=\"Current skin\"></canvas>")}` : (K.loading ? '<span class="spin"></span>' : '')}</div>
       <div class="cur-info"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2>${esc(acc.name)}</h2>${ms.length > 1 ? `${tr("<select id=\"skin-acc\" aria-label=\"Аккаунт\">","<select id=\"skin-acc\" aria-label=\"Account\">")}${ms.map(a => `<option value="${esc(a.uuid)}" ${a.uuid === acc.uuid ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>` : ''}</div>
         <p class="hint">${K.loading ? tr("Загружаю профиль…","Loading profile...") : P ? (P.skin_url ? `${tr("Сейчас надет скин с ","Currently wearing skin with ")}${P.variant === 'slim' ? tr("тонкими","slim") : tr("обычными","classic")}${tr(" руками"," arms")}` : tr("Сейчас надет стандартный скин","Currently wearing the standard skin")) : ''}</p>
         ${K.err ? `<div class="note warn" style="margin-top:12px">${esc(K.err)}</div>` : ''}${capes}
@@ -1414,7 +1486,7 @@ function skinEdit(id) {
   const cape=capeTextureUrl(S.sk?.profile?.capes?.find(c=>c.active));
   modal({
     title: tr("Скин","Skin"),
-    body: `<div style="display:flex;gap:20px;align-items:flex-start"><div class="skin-view big"><canvas data-cape="${esc(cape)}" data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Название</span><input type=\"text\" id=\"sk-name\" value=\"","\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Name</span><input type=\"text\" id=\"sk-name\" value=\"")}${esc(s.name)}${tr("\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Руки</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"","\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Hands</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"")}${s.variant === 'classic' ? 'on' : ''}${tr("\">Обычные (Steve)</button><button data-v=\"slim\" class=\"","\">Regular (Steve)</button><button data-v=\"slim\" class=\"")}${s.variant === 'slim' ? 'on' : ''}${tr("\">Тонкие (Alex)</button></div>\n      <small>Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.</small></div></div></div>","\">Thin (Alex)</button></div>\n      <small>If a skin's arms look cropped or have a black stripe, switch this option.</small></div></div></div>")}`,
+    body: `<div style="display:flex;gap:20px;align-items:flex-start"><div class="skin-view big"><canvas data-idle="editor" data-cape="${esc(cape)}" data-skin="api/skinimg?id=${esc(s.id)}" data-variant="${s.variant}${tr("\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Название</span><input type=\"text\" id=\"sk-name\" value=\"","\" data-k=\"8\"></canvas></div><div style=\"flex:1\">\n      <label class=\"fld\"><span>Name</span><input type=\"text\" id=\"sk-name\" value=\"")}${esc(s.name)}${tr("\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Руки</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"","\" maxlength=\"40\"></label>\n      <div class=\"fld\"><span>Hands</span><div class=\"seg\" id=\"sk-var\"><button data-v=\"classic\" class=\"")}${s.variant === 'classic' ? 'on' : ''}${tr("\">Обычные (Steve)</button><button data-v=\"slim\" class=\"","\">Regular (Steve)</button><button data-v=\"slim\" class=\"")}${s.variant === 'slim' ? 'on' : ''}${tr("\">Тонкие (Alex)</button></div>\n      <small>Если у скина руки выглядят обрезанными или с чёрной полосой, переключи этот вариант.</small></div></div></div>","\">Thin (Alex)</button></div>\n      <small>If a skin's arms look cropped or have a black stripe, switch this option.</small></div></div></div>")}`,
     foot: `<button class="btn danger" id="sk-del">${ic('trash', 16)}${tr("Удалить</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"sk-ok\">Сохранить</button>","Delete</button><span style=\"flex:1\"></span><button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"sk-ok\">Save</button>")}`,
     onMount: m => {
       hydrateSkins(m);

@@ -126,6 +126,49 @@ canvas._skinYaw=.38;canvas._skinPitch=-.12;
 const oldPainted=painted;listeners.pointerdown({button:0,pointerId:1,clientX:10,clientY:10,stopPropagation(){}});
 listeners.pointermove({pointerId:1,clientX:30,clientY:5});assert(painted>oldPainted);assert(canvas._skinYaw>.38);assert(canvas._skinPitch>-.12,'dragging up must invert the previous pitch direction');
 listeners.pointerup({pointerId:1});assert.equal(canvas._skinDrag,null);
+
+// Only large previews animate. Drive the real renderer with a deterministic clock.
+assert.match(source,/class="skin-view big"><canvas data-idle="editor"/);
+assert.doesNotMatch(source,/class="skin-view"><canvas data-idle/);
+let nextFrame, outside=false, modalOpen=false;
+const reduced={matches:false};
+Object.assign(viewer,{innerHeight:800,matchMedia:()=>reduced,
+  requestAnimationFrame:cb=>{assert(!nextFrame,'duplicate animation loop');nextFrame=cb}});
+viewer.document.querySelector=()=>modalOpen;
+const tick=ms=>{const frame=nextFrame;nextFrame=null;frame(ms)};
+const preview={...canvas,_skinControls:false,isConnected:true,
+  dataset:{skin:'test.png',variant:'classic',k:'5',idle:'profile'},
+  getBoundingClientRect:()=>({height:180,top:outside?-200:0,bottom:outside?-20:180})};
+viewer.$$=()=>[preview];
+vm.runInContext('hydrateSkins();hydrateSkins()',viewer);
+tick(0);
+const firstPixels=lastFrame.data.slice(),firstPaint=painted;
+tick(10);assert.equal(painted,firstPaint,'limit idle frame rate');
+for(let ms=100;ms<=1000;ms+=100)tick(ms);
+assert.notDeepEqual(firstPixels,lastFrame.data);
+assert.deepEqual(firstPixels.slice(150*120*4),lastFrame.data.slice(150*120*4),'feet stay planted');
+assert.equal(preview._skinTime,1);
+const beforePause=painted;
+outside=true;tick(1100);outside=false;
+modalOpen=true;tick(1200);modalOpen=false;
+viewer.document.hidden=true;tick(1300);viewer.document.hidden=false;
+listeners.pointerdown({button:0,pointerId:2,clientX:0,clientY:0,stopPropagation(){}});
+tick(1400);assert.equal(painted,beforePause);
+listeners.pointermove({pointerId:2,clientX:50,clientY:10});
+assert.equal(painted,beforePause+1);
+const draggedYaw=preview._skinYaw;
+listeners.pointerup({pointerId:2});tick(1500);
+assert.equal(preview._skinTime,1,'resume without jumping');
+tick(1600);assert.equal(preview._skinYaw,draggedYaw);
+reduced.matches=true;tick(1700);assert.equal(preview._skinTime,null);
+const still=painted;tick(1800);assert.equal(painted,still);
+reduced.matches=false;tick(1900);assert(painted>still);
+preview.isConnected=false;tick(2000);assert.equal(nextFrame,null);
+const pose=vm.runInContext('skinIdlePose(1,true)',viewer);
+assert(Math.abs(pose.cape([0,8,-2.65])[1]-pose.body([0,8,0])[1])<1e-6);
+assert(pose.cape([0,24,-2.65])[2]<-2.65,'cape swings behind the body');
+assert(pose.rightArm([-5.5,20,0])[0]<-5.5 && pose.leftArm([5.5,20,0])[0]>5.5);
+console.log('Skin idle pose, drag, visibility and reduced motion OK');
 (async()=>{
   skinState.st.accounts=[{uuid:'first',type:'ms',name:'First'},{uuid:'second',type:'ms',name:'Second'}];
   const first=vm.runInContext('loadSkins()',skinContext);
@@ -136,6 +179,7 @@ listeners.pointerup({pointerId:1});assert.equal(canvas._skinDrag,null);
   calls[0].resolve({skins:[{id:'stale'}]});calls[1].resolve({name:'First',variant:'slim',skin_url:'',capes:[]});await first;
   assert.equal(skinState.sk.uuid,'second');assert.equal(skinState.sk.profile.name,'Second');
   assert.equal(skinState.sk.list.length,0);assert.match(skinBox.innerHTML,/Second/);
+  assert.match(skinBox.innerHTML,/data-idle="profile"/);
   assert.match(skinBox.innerHTML,/class="cape-thumb"/);assert.match(skinBox.innerHTML,/data-act="cape-set"/);
   assert.match(skinBox.innerHTML,/data-cape="api\/capetexture\?hash=/);
   assert.equal(vm.runInContext("capeTextureUrl({url:'https://evil.example/texture/"+hash+"'})",skinContext),'');
