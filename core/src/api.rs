@@ -133,18 +133,20 @@ fn now_secs() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0)
 }
 
-fn record_play(dir: &Path, run: &RunState, key: &str, started: f64, seconds: f64) {
+fn record_play(dir: &Path, run: &RunState, key: &str, uuid: &str, started: f64, seconds: f64) {
     let _g = run.stats.lock();
     let mut st = read_json(&dir.join("stats.json")).unwrap_or_else(|| json!({}));
     if !st.is_object() {
         st = json!({});
     }
+    player::record(dir,uuid,key,started as i64,seconds as i64);
     let prev = st[key]["playtime_s"].as_i64().unwrap_or(0);
     st[key] = json!({"last_played": started as i64, "playtime_s": prev + seconds as i64});
     let _ = crate::util::write_json(&dir.join("stats.json"), &st);
 }
 
 fn run_worker(dir: PathBuf, run: Arc<RunState>, task: Arc<RunTask>, key: String, name: String, spec: crate::launch::RunSpec) {
+    let uuid = popt(&spec.account, "uuid").to_owned();
     let tag = key.clone();
     let log = |s: &str| task.add(s);
     let progress = |d: usize, t: usize, l: &str| run.set_progress(&tag, d, t, l);
@@ -167,7 +169,7 @@ fn run_worker(dir: PathBuf, run: Arc<RunState>, task: Arc<RunTask>, key: String,
         let stopped = task.stop.load(Ordering::Relaxed);
         let ok = stopped || code == 0 || code == 143 || code == -15;
         task.set_phase(if ok { "exited" } else { "crashed" });
-        record_play(&dir, &run, &key, started, now_secs() - started);
+        record_play(&dir, &run, &key, &uuid, started, now_secs() - started);
         if !ok {
             run.notice("error", &format!("«{}» завершилась с ошибкой (код {}). Подробности в журнале сборки.", name, code));
         }
@@ -210,9 +212,9 @@ pub enum Out {
 }
 
 /// Методы, которые можно вызывать запросом GET (остальные только POST).
-pub const GET_OK: [&str; 11] = ["state", "poll", "log", "modicon", "ping", "latest_log", "shot", "skinimg", "skinurl", "insticon", "capetexture"];
+pub const GET_OK: [&str; 13] = ["cover","banner","state", "poll", "log", "modicon", "ping", "latest_log", "shot", "skinimg", "skinurl", "insticon", "capetexture"];
 pub const SUBFOLDERS: [&str; 9] = ["", "mods", "saves", "logs", "resourcepacks", "shaderpacks", "screenshots", "backups", "config"];
-pub const MAX_UPLOAD: [(&str, u64); 4] = [("import", 4 << 30), ("content", 1 << 29), ("skin", 1 << 20), ("icon", 2 << 20)];
+pub const MAX_UPLOAD: [(&str, u64); 6] = [("cover",32<<20),("banner",4<<20),("import", 4 << 30), ("content", 1 << 29), ("skin", 1 << 20), ("icon", 2 << 20)];
 
 /// Значок сборки: пусто (пиксельный по зерну `icon_seed`) или `custom` (своя картинка).
 pub fn valid_icon(s: &str) -> bool {
@@ -288,7 +290,15 @@ struct Ref {
     name: String,
 }
 
+#[path="doctor.rs"] mod doctor;
+#[path="friends.rs"] mod friends;
+#[path="player.rs"] mod player;
+#[path="sync_pack.rs"] mod sync_pack;
+
 pub struct Api {
+    friends: Mutex<friends::Friends>,
+    sync_guard: Mutex<()>,
+    search: Arc<doctor::Search>,
     pub dir: PathBuf,
     pub store: Store,
     settings: Arc<Mutex<Map<String, Value>>>,
@@ -307,7 +317,7 @@ impl Api {
         let s = settings::load(&dir);
         let _ = std::fs::create_dir_all(dir.join("tmp"));
         crate::selfupdate::cleanup();
-        Api { store: Store::new(dir.clone()), dir, settings: Arc::new(Mutex::new(s)), ms_flow: Mutex::new(None), updates: Mutex::new(HashMap::new()), self_update: Mutex::new(None), room: Mutex::new(None), room_port: Arc::new(std::sync::atomic::AtomicU16::new(0)), endpoints: Endpoints::default(), cache: Mutex::new(HashMap::new()), run: Arc::new(RunState::default()) }
+        Api { friends: Default::default(), sync_guard: Default::default(), search: Default::default(), store: Store::new(dir.clone()), dir, settings: Arc::new(Mutex::new(s)), ms_flow: Mutex::new(None), updates: Mutex::new(HashMap::new()), self_update: Mutex::new(None), room: Mutex::new(None), room_port: Arc::new(std::sync::atomic::AtomicU16::new(0)), endpoints: Endpoints::default(), cache: Mutex::new(HashMap::new()), run: Arc::new(RunState::default()) }
     }
 
     pub fn tmp_dir(&self) -> PathBuf {
@@ -354,7 +364,7 @@ impl Api {
         json!({
             "key": key, "kind": "local", "id": id, "name": inst["name"], "mc_version": inst["mc_version"],
             "loader_label": loader_label(&loader), "loader": loader,
-            "icon": icon, "icon_v": icon_v, "icon_seed": seed, "ram_mb": inst["ram_mb"].as_i64().unwrap_or(0),
+            "cover": self.cover_meta(id), "icon": icon, "icon_v": icon_v, "icon_seed": seed, "ram_mb": inst["ram_mb"].as_i64().unwrap_or(0),
             "java_args": inst["java_args"].as_str().unwrap_or(""), "notes": inst["notes"].as_str().unwrap_or(""),
             "last_played": st["last_played"].as_i64().unwrap_or(0), "playtime_s": st["playtime_s"].as_i64().unwrap_or(0),
             "mods": count_files(&gdir, "mods", &[".jar", ".jar.disabled"]),
@@ -580,23 +590,7 @@ impl Api {
         Ok(flow.public())
     }
 
-    fn play(&self, key: &str) -> ApiResult {
-        let account = self.current_account().ok_or("Сначала войди через Microsoft (значок аккаунта внизу слева).")?;
-        if account["type"] != "ms" {
-            return Err("Для запуска войди через Microsoft. Аккаунты Ely.by пока недоступны.".into());
-        }
-        let r = self.local_ref(key)?;
-        let task = {
-            let mut tasks = self.run.tasks.lock().map_err(|_| "внутренняя ошибка")?;
-            if let Some(t) = tasks.get(key) {
-                if matches!(t.phase().as_str(), "preparing" | "running") {
-                    return Err("Эта сборка уже запущена".into());
-                }
-            }
-            let t = Arc::new(RunTask::new());
-            tasks.insert(key.to_string(), t.clone());
-            t
-        };
+    fn run_spec(&self, r: &Ref, account: Value) -> Result<crate::launch::RunSpec,ApiError> {
         let s = self.settings.lock().map_err(|_| "внутренняя ошибка")?.clone();
         let ram = r.inst["ram_mb"].as_i64().filter(|x| *x > 0).or(s.get("ram_mb").and_then(|v| v.as_i64())).unwrap_or(4096);
         let spec = crate::launch::RunSpec {
@@ -611,6 +605,28 @@ impl Api {
             java_args: r.inst["java_args"].as_str().unwrap_or("").to_string(),
             ms_client_id: s.get("ms_client_id").and_then(|v| v.as_str()).unwrap_or("").trim().to_string(),
         };
+        Ok(spec)
+    }
+
+    fn play(&self, key: &str) -> ApiResult {
+        let account = self.current_account().ok_or("Сначала войди через Microsoft (значок аккаунта внизу слева).")?;
+        if account["type"] != "ms" {
+            return Err("Для запуска войди через Microsoft. Аккаунты Ely.by пока недоступны.".into());
+        }
+        let r = self.local_ref(key)?;
+        let spec = self.run_spec(&r, account)?;
+        let task = {
+            let mut tasks = self.run.tasks.lock().map_err(|_| "внутренняя ошибка")?;
+            if self.searching() {return Err("ATL Doctor busy".into())}
+            if let Some(t) = tasks.get(key) {
+                if matches!(t.phase().as_str(), "preparing" | "running") {
+                    return Err("Эта сборка уже запущена".into());
+                }
+            }
+            let t = Arc::new(RunTask::new());
+            tasks.insert(key.to_string(), t.clone());
+            t
+        };
         let (dir, run, k, name) = (self.dir.clone(), self.run.clone(), key.to_string(), r.name.clone());
         std::thread::spawn(move || run_worker(dir, run, task, k, name, spec));
         Ok(json!({}))
@@ -618,7 +634,7 @@ impl Api {
 
     /// Идёт ли сейчас игра или подготовка к ней.
     pub fn any_running(&self) -> bool {
-        self.run.tasks.lock().map(|t| t.values().any(|x| matches!(x.phase().as_str(), "preparing" | "running"))).unwrap_or(false)
+        self.searching() || self.sync_guard.try_lock().is_err() || self.run.tasks.lock().map(|t| t.values().any(|x| matches!(x.phase().as_str(), "preparing" | "running"))).unwrap_or(false)
     }
 
     fn clean_loader(v: &Value) -> Result<Value, ApiError> {
@@ -636,6 +652,11 @@ impl Api {
     /// Запросы с картинкой в ответе.
     pub fn call_out(&self, name: &str, p: &Value) -> Result<Out, ApiError> {
         match name {
+            "cover" => {
+                let r=self.local_ref(pstr(p,"key")?)?;
+                Ok(player::read_media(&self.icon_path(&r.id).with_file_name("cover.bin")))
+            }
+            "banner" => Ok(self.banner()),
             "modicon" => {
                 let r = self.local_ref(pstr(p, "key")?)?;
                 Ok(match mods::mod_icon(&r.gdir, pstr(p, "file")?)? {
@@ -685,6 +706,11 @@ impl Api {
 
     pub fn call(&self, name: &str, p: &Value) -> ApiResult {
         match name {
+            "friends" => self.friends(p),
+            "sync.install" => self.sync_install(p),
+            "profile" | "profile.save" | "cover.clear" => self.player_call(name,p),
+            "doctor" => self.diagnose(pstr(p,"key")?),
+            "doctor.start" | "doctor.cancel" | "doctor.status" => self.search_call(name,p),
             "state" => {
                 let s = self.settings.lock().map_err(|_| "внутренняя ошибка")?;
                 let accs: Vec<Value> = accounts::load(&self.dir)
@@ -1194,6 +1220,7 @@ impl Api {
                 let variant = if popt(q, "variant").is_empty() { "classic" } else { popt(q, "variant") };
                 Ok(json!({"skin": crate::skins::add(&self.dir, stem, &data, variant)?}))
             }
+            "cover" | "banner" => self.upload_media(kind,q,tmp),
             "icon" => {
                 let r = self.local_ref(pstr(q, "key")?)?;
                 let data = std::fs::read(tmp).map_err(|e| e.to_string())?;

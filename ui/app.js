@@ -282,20 +282,26 @@ function iconArt(it, preview) {
   if (it.icon === 'custom') return `<img class="pix pix-img" src="${preview || `api/insticon?key=${enc(it.key)}&v=${it.icon_v || 0}`}" alt="" data-seed="${esc(it.icon_seed)}">`;
   return art(it.icon_seed);
 }
-/* Своя картинка: обрезаем до квадрата 256×256 в окне, на сервер уходит готовый PNG. */
-async function squareIcon(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(tr("Не удалось прочитать картинку","Couldn't read the picture"))); i.src = url; });
-    const w = img.naturalWidth, h = img.naturalHeight;
-    if (!w || !h) throw new Error(tr("Пустая картинка","Blank picture"));
-    const side = Math.min(w, h), c = document.createElement('canvas');
-    c.width = c.height = 256;
-    c.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 256, 256);
-    const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
-    if (!blob) throw new Error(tr("Не удалось обработать картинку","Failed to process the image"));
-    return { blob, data: c.toDataURL('image/png') };
-  } finally { URL.revokeObjectURL(url); }
+/* Своя картинка: вписываем целиком в 256×256 в окне, на сервер уходит готовый PNG. */
+async function squareIcon(file, width=256, height=256, crop=false) {
+  const url = await new Promise((ok,no)=>{
+    const reader=new FileReader();
+    reader.onload=()=>ok(reader.result);
+    reader.onerror=()=>no(reader.error);
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(tr("Не удалось прочитать картинку","Couldn't read the picture"))); i.src = url; });
+  const w = img.naturalWidth, h = img.naturalHeight;
+  if (!w || !h) throw new Error(tr("Пустая картинка","Blank picture"));
+  const scale=(crop?Math.max:Math.min)(width/w,height/h);
+  const c=document.createElement('canvas');
+  c.width=width;c.height=height;
+  const ctx=c.getContext('2d');
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(img,(width-w*scale)/2,(height-h*scale)/2,w*scale,h*scale);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  if (!blob) throw new Error(tr("Не удалось обработать картинку","Failed to process the image"));
+  return { blob, data: c.toDataURL('image/png') };
 }
 function renderIconPicker() {
   const c = S.ic, prev = $('#s-icon');
@@ -458,12 +464,12 @@ function confirmBox({ title, text, ok = tr("Подтвердить","Confirm"), 
     void bg;
   });
 }
-function askText({ title, label, value = '', ok = tr("Готово","Ready") }) {
+function askText({ title, label, value = '', maxLength=60, ok = tr("Готово","Ready") }) {
   return new Promise(resolve => {
     let done = false;
     const finish = v => { if (!done) { done = true; resolve(v); } };
     modal({
-      title, body: `<label class="fld"><span>${esc(label)}</span><input type="text" id="at-in" value="${esc(value)}" maxlength="60"></label>`,
+      title, body: `<label class="fld"><span>${esc(label)}</span><input type="text" id="at-in" value="${esc(value)}" maxlength="${maxLength}"></label>`,
       foot: `${tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"at-ok\">","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"at-ok\">")}${esc(ok)}</button>`,
       onMount: m => {
         const go_ = () => { const v = $('#at-in', m).value.trim(); if (v) { finish(v); closeModal(); } };
@@ -537,7 +543,7 @@ function renderRail(r) {
     ${item('discover', 'compass', tr('Обзор', 'Discover'), r.name === 'discover')}
     ${item('shots', 'image', tr('Снимки', 'Screenshots'), r.name === 'shots')}
     ${item('skins', 'shirt', tr('Скины', 'Skins'), r.name === 'skins')}
-    ${item('network', 'globe', tr('Сеть', 'Network'), r.name === 'network')}
+    ${item('network', 'globe', tr('Сеть', 'Network'), ['network','friends'].includes(r.name))}
     ${item('news', 'news', tr('Новости', 'News'), r.name === 'news')}
     ${item('settings', 'sliders', tr('Настройки', 'Settings'), r.name === 'settings')}${tr("\n    <div class=\"grow\"></div>\n    <button class=\"rail-btn support\" data-act=\"open-url\" data-url=\"https://boosty.to/kingo0offf\" title=\"Поддержать проект на Boosty\">","\n    <div class=\"grow\"></div>\n    <button class=\"rail-btn support\" data-act=\"open-url\" data-url=\"https://boosty.to/kingo0offf\" title=\"Support the project on Boosty\">")}${ic('heart', 22)}${tr("<span>Поддержать</span></button>\n    <button class=\"acct-btn ","<span>Support</span></button>\n    <button class=\"acct-btn ")}${acc ? '' : 'no-acct'}" data-act="acct-menu" title="${acc ? esc(acc.name) : tr("Добавить аккаунт","Add account")}">${acc ? avatar(acc) : ic('user', 22)}</button>`;
   hydrateAvatars($('#rail'));
@@ -566,7 +572,7 @@ function cardHTML(it) {
     ? `<button class="card-play stop always" data-act="stop" data-key="${k}${tr("\" title=\"Остановить\">","\" title=\"Stop\">")}${ic('stop', 18)}</button>`
     : prep ? '' : `<button class="card-play" data-act="play" data-key="${k}" title="${tr('Играть', 'Play')}">${ic('play', 20)}</button>`;
   return `<article class="card" style="${iconVars(it)}" data-act="open" data-key="${k}" tabindex="0" role="link" aria-label="${esc(it.name)}">
-    <div class="card-art">${iconArt(it)}${tag}${live}${btn}</div>
+    <div class="card-art">${coverArt(it)}${tag}${live}${btn}</div>
     <div class="card-body"><h3 title="${esc(it.name)}">${esc(it.name)}</h3>${chips(it)}<div class="meta">${ic('clock', 13)}${esc(meta)}</div></div></article>`;
 }
 function gridHTML() {
@@ -607,7 +613,7 @@ function renderInstance(r) {
     return;
   }
   const tabs = it.kind === 'local'
-    ? [['overview', tr("Обзор","Overview")], ['mods', tr("Моды","Mods")], ['add', tr("Добавить","Add")], ['worlds', tr("Миры","Worlds")], ['log', tr("Журнал","Console")], ['settings', tr("Настройки","Settings")]]
+    ? [['overview', tr("Обзор","Overview")], ['mods', tr("Моды","Mods")], ['add', tr("Добавить","Add")], ['worlds', tr("Миры","Worlds")], ['log', tr("Журнал","Console")], ['doctor','ATL Doctor'], ['settings', tr("Настройки","Settings")]]
     : [['overview', tr("Обзор","Overview")], ['mods', tr("Моды","Mods")], ['worlds', tr("Миры","Worlds")], ['log', tr("Журнал","Console")]];
   const tab = tabs.some(t => t[0] === r.tab) ? r.tab : 'overview';
   $('#view').innerHTML = `<div class="page" style="${iconVars(it)}">
@@ -621,7 +627,7 @@ function loadTab(it, tab) {
   stopLog();
   const el = $('#tabbody');
   if (!el) return;
-  const fn = { overview: tabOverview, mods: tabMods, add: tabAdd, worlds: tabWorlds, log: tabLog, settings: tabSettings }[tab];
+  const fn = { overview: tabOverview, mods: tabMods, add: tabAdd, worlds: tabWorlds, log: tabLog, doctor: tabDoctor, settings: tabSettings }[tab];
   Promise.resolve(fn(it, el)).catch(e => { el.innerHTML = `<div class="note warn">${esc(e.message)}</div>`; });
 }
 
@@ -716,9 +722,11 @@ async function tabLog(it, el) {
 /* ---- настройки сборки ---- */
 async function tabSettings(it, el) {
   S.ic = { key: it.key, icon: it.icon === 'custom' ? 'custom' : '', icon_seed: it.icon_seed, icon_v: it.icon_v || 0, preview: '', open: false };
-  el.innerHTML = `${tr("<div class=\"form-narrow\"><section class=\"panel\">\n    <label class=\"fld\"><span>Название</span><input type=\"text\" id=\"s-name\" value=\"","<div class=\"form-narrow\"><section class=\"panel\">\n    <label class=\"fld\"><span>Name</span><input type=\"text\" id=\"s-name\" value=\"")}${esc(it.name)}${tr("\" maxlength=\"60\"></label>\n    <div class=\"fld\"><span>Значок</span><div class=\"icon-pick\"><div class=\"inst-icon\" id=\"s-icon\"></div>\n      <div class=\"icon-side\"><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn sm\" data-act=\"icon-toggle\">Выбрать значок</button><button class=\"btn sm\" data-act=\"icon-upload\">","\" maxlength=\"60\"></label>\n    <div class=\"fld\"><span>Icon</span><div class=\"icon-pick\"><div class=\"inst-icon\" id=\"s-icon\"></div>\n      <div class=\"icon-side\"><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn sm\" data-act=\"icon-toggle\">Select icon</button><button class=\"btn sm\" data-act=\"icon-upload\">")}${ic('upload', 15)}${tr(" Своя картинка</button></div><input type=\"file\" id=\"icon-file\" accept=\"image/*\" hidden><p class=\"hint\">Своя картинка обрежется до квадрата</p></div></div>\n      <div id=\"icon-picker\" hidden></div></div>\n    <div id=\"vp\"></div>\n    <div class=\"fld\"><span>Память, МБ</span><input type=\"number\" id=\"s-ram\" min=\"0\" step=\"256\" value=\""," Your own picture</button></div><input type=\"file\" id=\"icon-file\" accept=\"image/*\" hidden><p class=\"hint\">Your image will be cropped to a square</p></div></div>\n      <div id=\"icon-picker\" hidden></div></div>\n    <div id=\"vp\"></div>\n    <div class=\"fld\"><span>Memory, MB</span><input type=\"number\" id=\"s-ram\" min=\"0\" step=\"256\" value=\"")}${it.ram_mb || ''}${tr("\" placeholder=\"Общая: ","\" placeholder=\"General: ")}${S.st.settings.ram_mb}">
+  el.innerHTML = `${tr("<div class=\"form-narrow\"><section class=\"panel\">\n    <label class=\"fld\"><span>Название</span><input type=\"text\" id=\"s-name\" value=\"","<div class=\"form-narrow\"><section class=\"panel\">\n    <label class=\"fld\"><span>Name</span><input type=\"text\" id=\"s-name\" value=\"")}${esc(it.name)}${tr("\" maxlength=\"60\"></label>\n    <div class=\"fld\"><span>Значок</span><div class=\"icon-pick\"><div class=\"inst-icon\" id=\"s-icon\"></div>\n      <div class=\"icon-side\"><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn sm\" data-act=\"icon-toggle\">Выбрать значок</button><button class=\"btn sm\" data-act=\"icon-upload\">","\" maxlength=\"60\"></label>\n    <div class=\"fld\"><span>Icon</span><div class=\"icon-pick\"><div class=\"inst-icon\" id=\"s-icon\"></div>\n      <div class=\"icon-side\"><div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button class=\"btn sm\" data-act=\"icon-toggle\">Select icon</button><button class=\"btn sm\" data-act=\"icon-upload\">")}${ic('upload', 15)}${tr(" Своя картинка</button></div><input type=\"file\" id=\"icon-file\" accept=\"image/*\" hidden><p class=\"hint\">Любые пропорции, без обрезки. Можно перетащить файл сюда.</p></div></div>\n      <div id=\"icon-picker\" hidden></div></div>\n    <div id=\"vp\"></div>\n    <div class=\"fld\"><span>Память, МБ</span><input type=\"number\" id=\"s-ram\" min=\"0\" step=\"256\" value=\""," Your own picture</button></div><input type=\"file\" id=\"icon-file\" accept=\"image/*\" hidden><p class=\"hint\">Any aspect ratio, no cropping. Drop an image here.</p></div></div>\n      <div id=\"icon-picker\" hidden></div></div>\n    <div id=\"vp\"></div>\n    <div class=\"fld\"><span>Memory, MB</span><input type=\"number\" id=\"s-ram\" min=\"0\" step=\"256\" value=\"")}${it.ram_mb || ''}${tr("\" placeholder=\"Общая: ","\" placeholder=\"General: ")}${S.st.settings.ram_mb}">
       <div class="ram-presets">${[2048, 4096, 6144, 8192].map(v => `<button class="btn sm" data-act="ram-preset" data-v="${v}">${v / 1024}${tr(" ГБ</button>"," GB</button>")}`).join('')}${tr("<button class=\"btn sm ghost\" data-act=\"ram-preset\" data-v=\"\">Общая</button></div></div>\n    <label class=\"fld\"><span>Аргументы JVM</span><input type=\"text\" id=\"s-jvm\" value=\"","<button class=\"btn sm ghost\" data-act=\"ram-preset\" data-v=\"\">General</button></div></div>\n    <label class=\"fld\"><span>JVM Arguments</span><input type=\"text\" id=\"s-jvm\" value=\"")}${esc(it.java_args)}${tr("\" placeholder=\"например, -XX:+UseG1GC\"></label>\n    <label class=\"fld\"><span>Описание</span><textarea id=\"s-notes\" maxlength=\"500\">","\" placeholder=\"for example -XX:+UseG1GC\"></label>\n    <label class=\"fld\"><span>Description</span><textarea id=\"s-notes\" maxlength=\"500\">")}${esc(it.notes)}</textarea></label>
     <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="save-settings" data-id="${esc(it.id)}${tr("\">Сохранить</button></div></section>\n    <section class=\"danger-zone\"><div><h2 class=\"sec\" style=\"margin:0\">Удалить сборку</h2><p>Вместе с мирами, модами и настройками. Это нельзя отменить.</p></div><button class=\"btn danger\" data-act=\"inst-delete\" data-key=\"","\">Save</button></div></section>\n    <section class=\"danger-zone\"><div><h2 class=\"sec\" style=\"margin:0\">Delete instance</h2><p>Along with worlds, mods and settings. This cannot be undone.</p></div><button class=\"btn danger\" data-act=\"inst-delete\" data-key=\"")}${esc(it.key)}">${ic('trash')}${tr(" Удалить</button></section></div>"," Delete</button></section></div>")}`;
+  $('.danger-zone',el).insertAdjacentHTML('beforebegin',coverPanel(it));
+  $('#icon-file').onchange=e=>A['icon-change'](e.target);
   S.vp = versionPicker($('#vp'), { mc: it.mc_version, loader: it.loader });
   renderIconPicker();
 }
@@ -1086,6 +1094,7 @@ function browseInto(el, it) {
     <div class="pager" id="br-pg-top"></div><div class="results" id="br-results"></div><div class="pager" id="br-pg-bot"></div></div><div id="br-detail" hidden></div>`;
   if (it) api('content.installed', { key: it.key }).then(d => { B.installed = new Set(d.project_ids); drawHits(); }).catch(() => { });
   else api('meta.mc_versions', { snapshots: false }).then(d => { $('#br-mc').insertAdjacentHTML('beforeend', d.versions.slice(0, 60).map(v => `<option>${esc(v)}</option>`).join('')); }).catch(() => { });
+  if(it && S.optimizeQuery){ $('#br-q').value=B.q=S.optimizeQuery; S.optimizeQuery=''; }
   drawTags();
   drawLimit();
   brSearch(true);
@@ -1250,14 +1259,14 @@ function skin3dFaces(slim, modern, withCape = false) {
   cube('body',-4,8,-2,8,12,4,16,16,0,false);
   cube('rightArm',-4-arm,8,-2,arm,12,4,40,16,0,false);
   cube('leftArm',4,8,-2,arm,12,4,modern?32:40,modern?48:16,0,!modern);
-  cube('legs',-4,20,-2,4,12,4,0,16,0,false);
-  cube('legs',0,20,-2,4,12,4,modern?16:0,modern?48:16,0,!modern);
+  cube('rightLeg',-4,20,-2,4,12,4,0,16,0,false);
+  cube('leftLeg',0,20,-2,4,12,4,modern?16:0,modern?48:16,0,!modern);
   if (modern) {
     cube('body',-4,8,-2,8,12,4,16,32,.25,false);
     cube('rightArm',-4-arm,8,-2,arm,12,4,40,32,.25,false);
     cube('leftArm',4,8,-2,arm,12,4,48,48,.25,false);
-    cube('legs',-4,20,-2,4,12,4,0,32,.25,false);
-    cube('legs',0,20,-2,4,12,4,0,48,.25,false);
+    cube('rightLeg',-4,20,-2,4,12,4,0,32,.25,false);
+    cube('leftLeg',0,20,-2,4,12,4,0,48,.25,false);
   }
   if (withCape) cube('cape',-5,8,-3.15,10,16,1,0,0,0,false);
   return faces;
@@ -1294,6 +1303,57 @@ function skinIdlePose(seconds, slim) {
     leftArm: shoulder(1),
     cape: joint(0, 8, -2.65, 0, -.16 - .07 * Math.sin(3 * phase - 1) - .025 * Math.sin(5 * phase)),
   };
+}
+
+function skinMotion(seconds, slim, mode) {
+  if(!mode || mode==='idle')return skinIdlePose(seconds,slim);
+  const run=mode==='run', stride=run||mode==='walk';
+  const t=seconds*(run?10:5.8), swing=stride?Math.sin(t)*(run ? .92:.56):0;
+  const jump=mode==='jump'?Math.max(0,Math.sin(seconds*4)):0;
+  const crouch=mode==='crouch' ? .5-.5*Math.cos(seconds*3):0;
+  const lean=.46*crouch+(run ? .13:0);
+  const rise=jump*3.1+(stride?Math.abs(Math.sin(t))*(run ? .85:.34):0);
+  const hipY=32-12*Math.cos(.42*crouch), hipZ=-12*Math.sin(.42*crouch);
+  function pivot(y,z,angle,cx=0,roll=0) {
+    const c=Math.cos(roll),s=Math.sin(roll);
+    return ([x0,y0,z0],normal)=>{
+      const p=normal?0:1;
+      const [x1,y1,z1]=skin3dRotate([x0-p*cx,y0-y*p,z0-z*p],0,angle);
+      return [x1*c-y1*s+cx*p,x1*s+y1*c+y*p,z1+z*p];
+    };
+  }
+  const bend=pivot(20,0,-lean);
+  const upper=local=>(point,n)=>{
+    const [x,y,z]=bend(local?local(point,n):point,n);
+    return n?[x,y,z]:[x,y+hipY-20,z+hipZ];
+  };
+  const leg=side=>(point,n)=>{
+    const [x,y,z]=pivot(20,0,.42*crouch+side*(swing+.28*jump))(point,n);
+    return n?[x,y,z]:[x,y+hipY-20,z+hipZ];
+  };
+  function arm(side){
+    const waving=mode==='wave'&&side===-1;
+    const angle=waving?2.54:-side*swing+.45*jump+.2*crouch;
+    const roll=waving?-.22+.27*Math.sin(7*seconds):-side*(.08+.36*jump);
+    return upper(pivot(9.5,0,angle,side*(slim?5.5:6),roll));
+  }
+  const capeAngle=-.17-.45*Math.abs(swing)-.28*jump-.035*Math.sin(t-.8);
+  return {body:upper(),head:upper(pivot(8,0,lean+.035*Math.sin(t))),rightArm:arm(-1),leftArm:arm(1),
+    rightLeg:leg(-1),leftLeg:leg(1),cape:upper(pivot(8,-2.65,capeAngle)),
+    rise,scale:mode==='jump' ? .82:mode==='wave' ? .85:run ? .91:.96};
+}
+function skinMotionPicker(cv){
+  const host=cv.parentElement;
+  if(!host)return;
+  host.classList.add('atl-dancer');
+  host.insertAdjacentHTML('beforeend',`<select class="atl-motion" aria-label="${tr('Движение скина','Skin animation')}">${
+    [['idle','В покое','Idle'],['walk','Ходьба','Walk'],['run','Бег','Run'],['jump','Прыжок','Jump'],['crouch','Приседание','Crouch'],['wave','Приветствие','Wave'],['still','Без движения','Still']]
+    .map(([k,ru,en])=>`<option value="${k}">${tr(ru,en)}</option>`).join('')
+  }</select>`);
+  const sel=host.querySelector('.atl-motion');
+  sel.value=window.atlSkinMode||'idle';
+  cv._motion=sel.value;
+  sel.onchange=()=>{cv._motion=window.atlSkinMode=sel.value;};
 }
 // Cache decoded texture pixels; all textures come from the local launcher server.
 const skin3dPixelCache = new WeakMap();
@@ -1343,7 +1403,7 @@ function drawSkin(canvas, img, slim, k) {
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
   const ctx=canvas.getContext('2d'); if(!ctx)return;
   const yaw=canvas._skinYaw??.38,pitch=canvas._skinPitch??-.12;
-  const pose=canvas._skinTime == null ? null : skinIdlePose(canvas._skinTime,slim);
+  const pose=canvas._skinTime == null ? null : skinMotion(canvas._skinTime,slim,canvas._motion);
   const modern=img.naturalHeight>=64, withCape=!!canvas._capeImage;
   let mesh=canvas._skinMesh;
   if (!mesh || mesh.slim!==slim || mesh.modern!==modern || mesh.withCape!==withCape) {
@@ -1355,7 +1415,8 @@ function drawSkin(canvas, img, slim, k) {
     const normal=skin3dRotate(move ? move(face.normal,true) : face.normal,yaw,pitch);
     const points=face.points.map(point=>{
       const [x,y,z]=move ? move(point) : point;
-      return skin3dRotate([x,y-16,z],yaw,pitch);
+      const scale=pose?.scale??1;
+      return skin3dRotate([x*scale,(y-16-(pose?.rise||0))*scale,z*scale],yaw,pitch);
     });
     return {...face,normal,points,depth:(points[1][2]+points[2][2])/2};
   }).filter(face=>face.outer || face.normal[2]>.0001);
@@ -1375,7 +1436,7 @@ function animateSkin(cv, redraw) {
   function frame(now) {
     if (!cv.isConnected) return;
     requestAnimationFrame(frame);
-    if (reduced.matches) {
+    if (reduced.matches || cv._motion==='still') {
       if (cv._skinTime != null) { cv._skinTime = null; redraw(); }
       last = null;
       return;
@@ -1407,7 +1468,7 @@ function hydrateSkins(root = document) {
       cv._skinControls=true; cv.tabIndex=0;
       cv.title=tr('Перетащи, чтобы повернуть модель', 'Drag to rotate the model');
       const redraw=()=>{ if (cv._skinImage) drawSkin(cv,cv._skinImage,cv.dataset.variant==='slim',+cv.dataset.k||6); };
-      if (cv.dataset.idle) animateSkin(cv, redraw);
+      if (cv.dataset.idle) {skinMotionPicker(cv);animateSkin(cv, redraw);}
       cv.addEventListener('pointerdown', e=>{ if(e.button!==0) return; e.stopPropagation(); cv._skinDrag={id:e.pointerId,x:e.clientX,y:e.clientY}; cv.setPointerCapture(e.pointerId); cv.classList.add('rotating'); });
       cv.addEventListener('pointermove', e=>{ const p=cv._skinDrag; if(!p||p.id!==e.pointerId) return; cv._skinYaw=(cv._skinYaw??.38)+(e.clientX-p.x)*.012; cv._skinPitch=Math.max(-.8,Math.min(.8,(cv._skinPitch??-.12)-(e.clientY-p.y)*.01)); p.x=e.clientX;p.y=e.clientY; redraw(); });
       const end=e=>{ if(cv._skinDrag?.id===e.pointerId){cv._skinDrag=null;cv.classList.remove('rotating');} };
@@ -1942,7 +2003,7 @@ async function netRun(fn) {
 /* ====================== аккаунты ====================== */
 function acctMenu(anchor) {
   const accs = S.st.accounts, sel = curAccount();
-  const pop = popAt(anchor, `${accs.map(a => `<div class="acct ${sel && a.uuid === sel.uuid ? 'sel' : ''}">${avatar(a, 'avatar-sm')}
+  const pop = popAt(anchor, `${accs.length?`<button class="item" data-act="nav" data-to="profile">${ic('user',16)} ${tr('Профиль и статистика','Profile and stats')}</button><hr>`:''}${accs.map(a => `<div class="acct ${sel && a.uuid === sel.uuid ? 'sel' : ''}">${avatar(a, 'avatar-sm')}
       <button class="who" data-act="acct-select" data-uuid="${esc(a.uuid)}"><b>${esc(a.name)}</b><small>${a.type === 'ely' ? 'Ely.by' : 'Microsoft'}</small></button>
       ${sel && a.uuid === sel.uuid ? `<span class="tick">${ic('check', 16)}</span>` : ''}
       <button class="btn ghost sq sm" data-act="acct-remove" data-uuid="${esc(a.uuid)}" data-type="${a.type}${tr("\" title=\"Убрать аккаунт\">","\" title=\"Remove account\">")}${ic('x', 15)}</button></div>`).join('')}
@@ -2020,6 +2081,7 @@ function openExport(key) {
 
 /* ====================== действия ====================== */
 const A = {
+  ...atlActions,
   nav: el => { closePop(); go(el.dataset.to); },
   open: el => goInst(el.dataset.key),
   tab: el => { const r = route(); goInst(r.key, el.dataset.tab); },
@@ -2067,18 +2129,17 @@ const A = {
   },
   'icon-toggle': () => { S.ic.open = !S.ic.open; renderIconPicker(); },
   'icon-seed': el => { S.ic.icon = ''; S.ic.icon_seed = el.dataset.s; S.ic.preview = ''; renderIconPicker(); },
-  'icon-upload': () => {
-    const f = $('#icon-file');
-    f.onchange = async () => {
+  'icon-upload': () => $('#icon-file').click(),
+  'icon-change': async f => {
       const file = f.files[0]; f.value = ''; if (!file) return;
       try {
         const { blob, data } = await squareIcon(file);
+        if(!f.isConnected)return;
         const d = await upload('icon', { key: S.ic.key }, new File([blob], 'icon.png', { type: 'image/png' }));
+        if(!f.isConnected)return;
         S.ic.icon = 'custom'; S.ic.preview = data; S.ic.icon_v = d.instance ? d.instance.icon_v : 0;
         await refresh(); renderIconPicker(); toast(tr("Своя картинка загружена","Your image has been uploaded"), 'ok');
       } catch (e) { toast(e.message, 'error'); }
-    };
-    f.click();
   },
   'ram-preset': el => { $('#s-ram').value = el.dataset.v; },
   'save-settings': async el => {
@@ -2305,6 +2366,7 @@ let dragDepth = 0;
 const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 function dropKind() {
   const r = route();
+  if (r.name === 'i' && r.tab==='settings' && $('#icon-file')) return {kind:'icon',text:tr('Отпусти картинку для значка','Drop an image for the icon')};
   if (r.name === 'i' && getItem(r.key)?.kind === 'local' && r.tab === 'mods') return { kind: 'mods', text: tr("Отпусти .jar-файлы, чтобы добавить моды","Release .jar files to add mods") };
   if (r.name === 'library') return { kind: 'import', text: tr("Отпусти .mrpack или .zip, чтобы импортировать сборку","Drop .mrpack or .zip to import the instance") };
   return null;
@@ -2323,6 +2385,7 @@ addEventListener('drop', e => {
   dragDepth = 0; document.body.classList.remove('dragging'); $('.drag-hint')?.remove();
   const files = [...e.dataTransfer.files], k = dropKind();
   if (!k) return;
+  if(k.kind==='icon'){const f=$('#icon-file');f.files=e.dataTransfer.files;f.dispatchEvent(new Event('change'));return}
   if (k.kind === 'mods') uploadFiles(files.filter(f => f.name.toLowerCase().endsWith('.jar')), 'mods');
   else importFile(files.find(f => /\.(mrpack|zip)$/i.test(f.name)));
 });
@@ -2349,7 +2412,9 @@ function render(opts = {}) {
   else if (r.name === 'discover') { v.innerHTML = discoverHTML(); browseInto($('#browse'), null); }
   else if (r.name === 'shots') { v.innerHTML = shotsHTML(); if (S.shots?.list && opts.soft) drawShots(); else loadShots(); }
   else if (r.name === 'skins') { v.innerHTML = skinsHTML(); if (opts.soft && S.sk) drawSkins(); else loadSkins(); }
-  else if (r.name === 'network') { v.innerHTML = networkHTML(); S.netSig = ''; loadNetwork(); }
+  else if (r.name === 'profile') renderProfile(v).catch(e=>toast(e.message,'error'));
+  else if (r.name === 'friends') friendsPage(v);
+  else if (r.name === 'network') { v.innerHTML = networkHTML(); $('.page-head',v).insertAdjacentHTML('beforeend',atlButton('nav','ATL Friends','data-to="friends"','primary')); S.netSig = ''; loadNetwork(); }
   else if (r.name === 'news') { v.innerHTML = newsHTML(); loadNews(); }
   else if (r.name === 'settings') v.innerHTML = settingsHTML();
   else if (r.name === 'i') renderInstance(r);
@@ -2393,6 +2458,9 @@ async function pollLoop() {
       S.nid = p.notice;
       p.notices.forEach(n => toast(n.text, n.kind));
       const before = phases(S.tasks);
+      for(const [key,t] of Object.entries(p.tasks)){
+        if(['error','crashed'].includes(t.phase)&&S.tasks[key]?.phase!==t.phase)crashHint(key).catch(()=>{});
+      }
       S.tasks = p.tasks; S.prog = p.progress;
       updateProgressUI();
       if (before !== phases(S.tasks)) { await refresh(); render({ soft: true }); }
@@ -2417,6 +2485,11 @@ function hideSplash() {
   render();
   hideSplash();
   pollLoop();
+  async function checkFriends(){
+    try{if(friendsData?.enabled!==false)await friendsUpdate()}catch(e){if($('#atl-friends'))toast(e.message,'error')}
+    setTimeout(checkFriends,5000);
+  }
+  checkFriends();
   checkUpdate(false);
   addEventListener('pagehide', () => navigator.sendBeacon('api/bye', '{}'));
 })();

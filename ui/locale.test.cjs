@@ -229,3 +229,23 @@ vm.runInContext('drawHits(true)',hitContext);assert.equal(hitNodes[0].classList.
   vm.runInContext('drawPager()',browserContext);assert.match(pages['#br-pg-bot'].innerHTML,/data-act="br-page"/);
   console.log('Live avatar, search animations and loading pagination OK');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+// Separate feature script is bundled by the HTTP server and runs before app.js.
+const featureSource=fs.readFileSync(require('node:path').join(__dirname,'features.js'),'utf8');
+const extras={tr:(_,en)=>en,esc:s=>String(s??'').replaceAll('<','&lt;'),enc:encodeURIComponent,
+  getItem:()=>null,fmtDur:String,matchMedia:()=>({matches:false}),iconArt:()=>'<icon>'};
+vm.createContext(extras);vm.runInContext(featureSource,extras);
+assert.match(extras.coverArt({cover:{type:'video/webm'}}),/<video .*muted loop/);
+assert.match(extras.coverArt({cover:{type:'image/gif'}}),/<img /);
+assert.equal(extras.coverArt({}),'<icon>');
+assert.equal((extras.activityHTML({}).match(/<i title=/g)||[]).length,84);
+assert.doesNotMatch(extras.friendRow('peer',{name:'<img>',online:true,status:'<script>'},false),/<img>|<script>/);
+assert.match(extras.doctorAdvice('ram'),/memory/i);
+for(const mode of ['run','walk','wave','jump','crouch']){
+  const pose=viewer.skinMotion(.35,false,mode);
+  const a=pose.rightArm([-6,9.5,0]), b=pose.rightArm([-6,19.5,0]);
+  assert(Math.abs(Math.hypot(...a.map((v,i)=>v-b[i]))-10)<.00001);
+  const leg=pose.leftLeg([2,32,0]);
+  assert(leg.every(Number.isFinite));
+}
+console.log('Friends escaping, animated covers, activity and articulated motions OK');

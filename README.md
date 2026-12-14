@@ -13,7 +13,10 @@ ATL Launcher is a Minecraft launcher for Windows, with separate instances, mod d
 - Create and manage separate Minecraft instances; import and export packs.
 - Choose Fabric, Quilt, Forge or NeoForge. The launcher can download the required Java runtime.
 - Browse mods, resource packs, shaders and modpacks from Modrinth and CurseForge. Required dependencies can be installed automatically.
-- Arrange multiplayer sessions using a room code when game launching is available.
+- Open Network → ATL Friends, exchange device codes and approve contacts. Both launchers need to be online. Invite a friend to an open room or share a pack with ATL Sync.
+- ATL Sync installs a separate copy of the active mods using catalog hashes or file IDs. Worlds and configs stay local. Unavailable or renamed files can prevent installation.
+- Open ATL Doctor in an instance to analyze the log, tune memory or run up to 16 startup probes. Probes launch installed mods in temporary game folders. Use trusted mods only. The result is a shortlist of suspects.
+- Open the account menu for your profile and session stats. Choose skin animations in Skins. Set a GIF, MP4, WebM or image cover in instance settings.
 - Switch between English and Russian; customize colors, interface styles, sounds and seasonal decorations.
 - View screenshots and update the launcher from its settings.
 
@@ -42,7 +45,10 @@ ATL Launcher — лаунчер Minecraft для Windows с отдельными
 - Создание и управление отдельными сборками, импорт и экспорт.
 - Выбор Fabric, Quilt, Forge или NeoForge. Лаунчер может скачать подходящую Java.
 - Каталоги модов, ресурспаков, шейдеров и сборок Modrinth и CurseForge. Обязательные зависимости могут устанавливаться автоматически.
-- Комнаты с кодом для игры с друзьями, когда запуск игры доступен.
+- Открой «Сеть → ATL Friends», обменяйся кодами устройств и подтверди контакт. Оба лаунчера должны быть в сети. Друга можно пригласить в открытую комнату или поделиться сборкой через ATL Sync.
+- ATL Sync устанавливает отдельную копию активных модов по хешам и идентификаторам файлов в каталогах. Миры и конфигурации остаются локально. Недоступные или переименованные файлы могут помешать установке.
+- Вкладка ATL Doctor в сборке поможет разобрать журнал, подобрать память и провести до 16 пробных запусков. Во временных папках запускаются установленные моды. Используй только доверенные моды. Результат проверки — список возможных причин.
+- Профиль и статистика доступны через меню аккаунта. Выбери анимацию в «Скинах» и обложку в настройках сборки. Поддерживаются GIF, MP4, WebM и картинки.
 - Переключение между русским и английским, настройка цветов, стилей интерфейса, звуков и сезонных украшений.
 - Просмотр снимков экрана и обновление лаунчера через настройки.
 

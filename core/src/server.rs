@@ -140,6 +140,7 @@ fn handle(st: &Shared, mut request: Request) {
         let name = if rest.is_empty() { "index.html" } else { rest.as_str() };
         let (body, ctype) = match name {
             "index.html" => (INDEX_HTML, "text/html; charset=utf-8"),
+            "features.js" => (include_str!("../../ui/features.js"), "text/javascript; charset=utf-8"),
             "app.js" => (APP_JS, "text/javascript; charset=utf-8"),
             "app.css" => (APP_CSS, "text/css; charset=utf-8"),
             _ => return send_json(request, 404, json!({"error": "not found"})),
