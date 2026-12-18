@@ -117,24 +117,32 @@ atlActions['profile-save']=async el=>{
   }finally{el.disabled=false}
 };
 
-let friendsData=null, friendsSeq=0;
+let friendsData=null, friendsSeq=0, friendsWriting=false;
 const friendAlerts=new Set();
 function friendRow(id,c,host){
   const a=`data-id="${esc(id)}"`;
   const btn=(act,label,style='sm')=>atlButton(act,label,a,style);
   const title=c.alias||c.name||id.slice(0,12);
-  return `<article class="panel atl-stack">
-    <div class="atl-between"><div class="atl-line"><i class="atl-light ${c.online?'on':''}"></i><b>${esc(title)}</b>
-    <span class="hint">${c.online?(c.playing?tr('Играет в ','Playing ')+esc(c.playing):tr('В сети','Online')):tr('Не в сети или ждём подтверждения','Offline or pending approval')}</span></div>
-    ${btn('friend-remove',tr('Убрать','Remove'),'ghost sm')}</div>
+  const known=c.confirmed||c.online;
+  const status=c.online?(c.playing?tr('Играет в ','Playing ')+c.playing:tr('В сети','Online')):
+    known?tr('Не в сети','Offline'):
+    c.delivery==='delivered'?tr('Заявка доставлена · ждём ответа','Delivered · awaiting approval'):
+    c.delivery==='unreachable'?tr('Нет связи · повторим автоматически','Unreachable · retrying automatically'):
+    c.delivery==='unknown'?tr('Доставка не подтверждена','Delivery not confirmed'):
+    tr('Отправляем заявку…','Sending request…');
+  return `<article class="atl-peer atl-stack">
+    <div class="atl-between"><div class="atl-peer-info"><span class="atl-avatar">${esc(Array.from(title)[0].toUpperCase())}<i class="atl-light ${c.online?'on':''}"></i></span>
+      <div><b>${esc(title)}</b><div class="hint">${esc(status)}</div></div></div>
+      ${btn('friend-remove',known?tr('Убрать','Remove'):tr('Отменить','Cancel'),'ghost sm')}</div>
     ${c.status?`<p>${esc(c.status)}</p>`:''}
-    <details><summary class="hint">${tr('Код устройства','Device code')}</summary><code>${esc(id)}</code></details>
-    <div class="atl-line">
+    <details data-peer="${esc(id)}"><summary class="hint">${tr('Код устройства','Device code')}</summary><code>${esc(id)}</code></details>
+    ${!known && c.delivery!=='delivered'?`<div>${btn('friend-retry',tr('Повторить отправку','Retry'))}</div>`:''}
+    ${known?`    <div class="atl-line">
       ${c.room?btn('friend-join',tr('Принять приглашение','Accept invite'),'primary sm'):''}
       ${host?btn('friend-invite',c.invited?tr('Отозвать приглашение','Withdraw invite'):tr('Пригласить в комнату','Invite to room')):''}
       ${btn('friend-share',c.share?tr('Управление ATL Sync','Manage ATL Sync'):tr('Поделиться сборкой','Share instance'))}
       ${c.share?`<span class="hint">↑ ${esc(getItem(c.share)?.name||'—')}</span>`:''}
-    </div>
+    </div>`:''}
     ${c.share_error?`<p class="err-text">${tr('Не удалось передать список модов. Проверь дубликаты и доступность файлов.','Unable to share this instance. Check for duplicate or unreadable files.')}</p>`:''}
     ${c.pack?`<div class="atl-sync atl-between"><div><b>${esc(c.pack.name)}</b><p class="hint">Minecraft ${esc(c.pack.mc)} · ${esc(c.pack.loader.type)} ${esc(c.pack.loader.version)} · ${tr('Модов','Mods')} ${c.pack.mods.length}</p></div>
       ${btn('sync-review',c.installed?tr('Уже установлено','Already installed'):tr('ATL Sync · Посмотреть','ATL Sync · Review'),c.installed?'sm':'sm primary')}</div>`:''}
@@ -151,24 +159,43 @@ function drawFriends(){
       <div class="atl-line">${atlButton('friends-enable',tr('Включить ATL Friends','Enable ATL Friends'),'','primary')}</div></section>`;
     return;
   }
-  box.innerHTML=`<section class="panel atl-stack"><div class="atl-between"><h2 class="sec">${tr('Твой код','Your friend code')}</h2>
-    ${atlButton('copy-text',tr('Скопировать','Copy'),`data-text="${esc(d.code)}"`,'sm')}</div>
-    <code class="atl-code">${esc(d.code)}</code>
-    <p class="hint">${tr('Передай код лично. Принимай заявки только после сверки кода друга. Чтобы пригласить в мир, сначала открой комнату в разделе «Сеть».','Share privately and verify codes before accepting requests. To invite someone, open a room in Network first.')}</p>
-    <div class="atl-line">${atlButton('friend-add',tr('Добавить друга','Add friend'),'','primary')}${atlButton('nav',tr('Мой профиль','My profile'),'data-to="profile"')}</div>
-    </section>
-    ${d.requests.map(id=>`<section class="panel atl-stack"><b>${tr('Заявка в друзья','Friend request')}</b><code>${esc(id)}</code><div class="atl-line">${atlButton('friend-add',tr('Принять','Accept'),`data-id="${esc(id)}"`,'sm primary')}${atlButton('friend-dismiss',tr('Отклонить','Decline'),`data-id="${esc(id)}"`,'sm')}</div></section>`).join('')}
-    ${Object.entries(d.contacts).map(([id,c])=>friendRow(id,c,d.host)).join('')}
-    <div class="atl-between">${atlButton('friends-disable',tr('Уйти из сети','Go offline'))}${atlButton('friends-reset',tr('Сбросить код и удалить контакты','Reset code and remove contacts'),'','sm ghost')}</div>`;
+  const opened=new Set(Array.from(box.querySelectorAll('details[open]'),el=>el.dataset.peer));
+  const rows=Object.entries(d.contacts).sort((a,b)=>Number(b[1].online)-Number(a[1].online));
+  const friends=rows.filter(([,c])=>c.confirmed||c.online), pending=rows.filter(([,c])=>!c.confirmed&&!c.online);
+  const online=friends.filter(([,c])=>c.online).length;
+  box.innerHTML=`<section class="panel atl-roster">
+    <div class="atl-between"><h2 class="sec">${tr('Друзья','Friends')} <span class="atl-count">${online} / ${friends.length}</span></h2>
+      <button class="btn primary sm" data-act="friend-add">${ic('plus',15)} ${tr('Добавить друга','Add friend')}</button>
+    </div>
+    <div class="atl-my-code"><div><small>${tr('Твой код','Your code')}</small><code title="${esc(d.code)}">${esc(d.code)}</code></div>
+      <button class="btn sm" data-act="copy-text" data-text="${esc(d.code)}">${ic('copy',14)} ${tr('Скопировать','Copy')}</button></div>
+    ${d.connected===false?`<p class="hint">${tr('Подключаемся к сети ATL Friends…','Connecting to ATL Friends…')}</p>`:''}
+    ${d.requests.length?`<h3>${tr('Входящие заявки','Friend requests')} · ${d.requests.length}</h3>
+      <p class="hint">${tr('Сверь код устройства с другом перед принятием.','Verify the device code with your friend before accepting.')}</p>`:''}
+    ${d.requests.map(id=>`<div class="atl-request atl-stack"><code>${esc(id)}</code><div class="atl-line">${atlButton('friend-add',tr('Принять','Accept'),`data-id="${esc(id)}"`,'sm primary')}${atlButton('friend-dismiss',tr('Отклонить','Decline'),`data-id="${esc(id)}"`,'sm')}</div></div>`).join('')}
+    ${friends.map(([id,c])=>friendRow(id,c,d.host)).join('')}
+    ${pending.length?`<h3>${tr('Отправленные заявки','Sent requests')} · ${pending.length}</h3>`:''}
+    ${pending.map(([id,c])=>friendRow(id,c,d.host)).join('')}
+    ${!rows.length&&!d.requests.length?`<div class="atl-no-friends">${ic('user',28)}<b>${tr('Здесь появятся друзья','Your friends will appear here')}</b></div>`:''}
+    ${pending.length||!rows.length?`<p class="hint">${tr('Для доставки заявки откройте оба лаунчера и включите ATL Friends. Передавай свой код только друзьям.','Both launchers must be open with ATL Friends enabled to deliver requests. Only share your code privately.')}</p>`:''}
+    <div class="atl-between atl-foot">${atlButton('nav',tr('Мой профиль','My profile'),'data-to="profile"','sm')}${atlButton('friends-disable',tr('Уйти из сети','Go offline'),'','sm ghost')}</div>
+    <details data-peer="options"><summary class="hint">${tr('Настройки ATL Friends','ATL Friends settings')}</summary>${atlButton('friends-reset',tr('Сбросить код и удалить контакты','Reset code and remove contacts'),'','sm danger')}</details>
+    </section>`;
+  for(const el of box.querySelectorAll('details'))el.open=opened.has(el.dataset.peer);
 }
 async function friendsUpdate(params={}){
+  if(friendsWriting && !params.op)return;
   const seq=++friendsSeq;
-  const d=await api('friends',params);
+  let d;
+  if(params.op)friendsWriting=true;
+  try { d=await api('friends',params); }
+  finally { if(params.op)friendsWriting=false; }
   if(seq!==friendsSeq)return;
   const changed=JSON.stringify(friendsData)!==JSON.stringify(d);
   friendsData=d;
   if(changed||params.op||$('#atl-friends .spin'))drawFriends();
-  const notify=(key,text)=>{if(!friendAlerts.has(key)){friendAlerts.add(key);toast(text,'ok')}};
+  const notify=(key,text)=>{if(!friendAlerts.has(key)){friendAlerts.add(key);if(!$('#atl-friends'))toast(text,'ok')}};
+  for(const key of friendAlerts)if(key.startsWith('r')&&!d.requests?.includes(key.slice(1)))friendAlerts.delete(key);
   for(const id of d.requests||[])notify('r'+id,tr('ATL Friends · Новая заявка в друзья','ATL Friends · New friend request'));
   for(const [id,c] of Object.entries(d.contacts||{})){
     if(c.room)notify(id+c.room,tr('Приглашение в комнату от ','Room invitation from ')+(c.alias||c.name||id.slice(0,8)));
@@ -177,9 +204,17 @@ async function friendsUpdate(params={}){
 }
 function friendsPage(v){
   v.innerHTML=`<div class="page"><div class="page-head"><h1>ATL Friends</h1>${atlButton('nav',tr('К комнатам','Rooms'),'data-to="network"')}</div><div class="atl-stack" id="atl-friends"><span class="spin"></span></div></div>`;
+  mountFriends();
+}
+function mountFriends(){
   drawFriends();
   friendsUpdate().catch(e=>{if($('#atl-friends'))$('#atl-friends').textContent=e.message});
 }
+atlActions['friend-retry']=async el=>{
+  el.disabled=true;
+  try { await friendsUpdate({op:'retry',id:el.dataset.id}); }
+  finally {el.disabled=false}
+};
 atlActions['friends-enable']=()=>friendsUpdate({op:'enable'});
 atlActions['friends-disable']=()=>friendsUpdate({op:'disable'});
 atlActions['friends-reset']=async()=>{
@@ -188,7 +223,7 @@ atlActions['friends-reset']=async()=>{
 atlActions['friend-add']=async el=>{
   const id=el.dataset.id||await askText({title:'ATL Friends',maxLength:100,label:tr('Код друга','Friend code')});
   if(!id)return;
-  const alias=await askText({title:'ATL Friends',label:tr('Как подписать друга?','Local nickname'),value:id.trim().slice(0,10)});
+  const alias=await askText({title:'ATL Friends',label:tr('Как подписать друга?','Local nickname'),maxLength:40,value:id.trim().slice(0,10),ok:el.dataset.id?tr('Принять','Accept'):tr('Отправить заявку','Send request')});
   if(alias)await friendsUpdate({op:'add',id,alias});
 };
 for(const op of ['remove','dismiss','invite'])atlActions['friend-'+op]=async el=>{

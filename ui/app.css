@@ -1274,3 +1274,35 @@ button.toast { color:var(--text); text-align:left; pointer-events:auto; cursor:p
 #atl-cover-panel { margin-top:18px; }
 .atl-person .avatar canvas { image-rendering:pixelated; }
 @media(prefers-reduced-motion:reduce){.atl-dancer .atl-motion{display:none}}
+
+/* Instance shaders and the shared Network view. */
+.atl-shader-bar { flex-wrap:wrap; }
+.atl-shader-bar .search { flex:1 1 190px; }
+.hit[data-act="br-open"] { cursor:pointer; transition:border-color .15s,background .15s; }
+.hit[data-act="br-open"]:is(:hover,:focus-within) { border-color:var(--accent); }
+.atl-net-grid { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(345px,1fr); align-items:start; gap:24px; }
+.atl-net-grid #net-box { gap:18px; }
+.atl-net-grid > *, .atl-peer-info > *, .atl-my-code > *, .atl-roster { min-width:0; }
+.atl-roster { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+.atl-roster .sec { display:flex; gap:9px; align-items:center; }
+.atl-roster h3 { font-size:13px; font-weight:700; margin:4px 0 0; color:var(--accent-2); }
+.atl-count { background:var(--accent-bg); color:var(--accent-2); border-radius:20px; font-size:12px; padding:3px 9px; font-variant-numeric:tabular-nums; }
+.atl-my-code { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; background:var(--s2); border:1px solid var(--line); border-radius:11px; padding:10px 12px; align-items:center; }
+.atl-my-code small { display:block; font-size:11px; color:var(--muted); margin-bottom:4px; }
+.atl-my-code code { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.atl-request { padding:13px; gap:12px; border-radius:12px; border:1px solid color-mix(in srgb,var(--accent) 42%,transparent); background:var(--accent-bg); }
+.atl-request code, .atl-peer code { line-height:1.55; font-size:12px; display:block; }
+.atl-peer, .atl-foot { border-top:1px solid var(--line-soft); padding-top:14px; }
+.atl-peer { gap:10px; }
+.atl-peer-info { display:flex; align-items:center; gap:12px; flex:1 1 164px; }
+.atl-peer-info .hint { margin-top:3px; }
+.atl-avatar { position:relative; flex:none; width:39px; height:39px; display:grid; place-items:center; background:linear-gradient(135deg,var(--accent-bg),var(--s2)); border:1px solid var(--line); border-radius:12px; font-size:17px; font-weight:800; color:var(--accent-2); }
+.atl-avatar .atl-light { position:absolute; bottom:-1px; right:-1px; box-shadow:0 0 0 3px var(--s1); }
+.atl-no-friends { display:grid; justify-items:center; color:var(--muted); gap:10px; padding:16px 0 4px; }
+.atl-roster details[open] > summary { margin-bottom:10px; }
+@media(max-width:1050px) {
+  .atl-net-grid { gap:14px; grid-template-columns:minmax(0,1.12fr) minmax(314px,1fr); }
+  .atl-net-grid .panel { padding:16px; }
+  .tabs .tab { padding-inline:10px; }
+}
+@media(max-width:835px) { .atl-net-grid { grid-template-columns:minmax(0,1fr); } }

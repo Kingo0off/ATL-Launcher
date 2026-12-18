@@ -267,3 +267,54 @@ pub fn add_content_file(gdir: &Path, folder: &str, name: &str, src: &Path) -> Re
     }
     Ok(())
 }
+
+/// Shader packs may be ZIP archives or unpacked directories. Ignore options
+/// files generated alongside them, and do not traverse links.
+pub fn list_shaders(gdir: &Path) -> Result<Vec<Value>, String> {
+    let dir = gdir.join("shaderpacks");
+    let entries = match std::fs::read_dir(&dir) {
+        Ok(v) => v,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e.to_string()),
+    };
+    let track = load_track(gdir);
+    let mut list = Vec::new();
+    for entry in entries.flatten() {
+        let Ok(kind) = entry.file_type() else { continue };
+        let Ok(file) = entry.file_name().into_string() else { continue };
+        let folder = kind.is_dir() && entry.path().join("shaders").is_dir();
+        if !folder && !(kind.is_file() && file.to_ascii_lowercase().ends_with(".zip")) {
+            continue;
+        }
+        let info = track.get(&format!("shaderpacks/{file}")).unwrap_or(&Value::Null);
+        let fallback = if folder { &file[..] } else { &file[..file.len() - 4] };
+        let name = info["title"].as_str().filter(|s| !s.trim().is_empty()).unwrap_or(fallback);
+        let size = if folder { 0 } else { entry.metadata().map(|m| m.len()).unwrap_or(0) };
+        list.push(json!({"file":file, "name":name, "folder":folder, "size":size,
+            "project_id":info["project_id"].as_str().unwrap_or(""),
+            "version":info["version_number"].as_str().unwrap_or(""),
+            "icon_url":info["icon_url"].as_str().unwrap_or("")}));
+    }
+    list.sort_by_cached_key(|s| s["name"].as_str().unwrap_or("").to_lowercase());
+    Ok(list)
+}
+
+#[test]
+fn shader_list_includes_archives_and_unpacked_packs_only() {
+    let root = std::env::temp_dir().join(format!("atl-shaders-{}", rand::random::<u64>()));
+    let dir = root.join("shaderpacks");
+    assert!(list_shaders(&root).unwrap().is_empty());
+    std::fs::create_dir_all(dir.join("Local/shaders")).unwrap();
+    std::fs::create_dir(dir.join("other")).unwrap();
+    for file in ["Pack.zip","free.ZIP","options.txt","Pack.zip.txt","shader.zip.disabled"] {
+        std::fs::write(dir.join(file), "content").unwrap();
+    }
+    let track = json!({"shaderpacks/Pack.zip":{"title":"Aurora","project_id":"cf:42"}});
+    save_track(&root,track.as_object().unwrap());
+    let list = list_shaders(&root).unwrap();
+    assert_eq!(list.len(),3);
+    assert_eq!(list[0]["project_id"],"cf:42");
+    assert_eq!(list[1]["name"],"free");
+    assert_eq!(list[2]["folder"],true);
+    std::fs::remove_dir_all(root).unwrap();
+}

@@ -1016,6 +1016,9 @@ impl Api {
                 if !SUBFOLDERS.contains(&sub) {
                     return Err("Неизвестная папка".into());
                 }
+                if sub == "shaderpacks" {
+                    std::fs::create_dir_all(r.gdir.join(sub)).map_err(|e| e.to_string())?;
+                }
                 open_path(&if sub.is_empty() { r.gdir.clone() } else { r.gdir.join(sub) });
                 Ok(json!({}))
             }
@@ -1061,6 +1064,10 @@ impl Api {
                 }
                 open_url(url);
                 Ok(json!({}))
+            }
+            "shaders.list" => {
+                let r = self.local_ref(pstr(p, "key")?)?;
+                Ok(json!({"shaders": mods::list_shaders(&r.gdir)?}))
             }
             "mods.list" => {
                 let r = self.local_ref(pstr(p, "key")?)?;

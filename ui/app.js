@@ -613,7 +613,7 @@ function renderInstance(r) {
     return;
   }
   const tabs = it.kind === 'local'
-    ? [['overview', tr("Обзор","Overview")], ['mods', tr("Моды","Mods")], ['add', tr("Добавить","Add")], ['worlds', tr("Миры","Worlds")], ['log', tr("Журнал","Console")], ['doctor','ATL Doctor'], ['settings', tr("Настройки","Settings")]]
+    ? [['overview', tr("Обзор","Overview")], ['mods', tr("Моды","Mods")], ['shaders', tr('Шейдеры','Shaders')], ['add', tr("Добавить","Add")], ['worlds', tr("Миры","Worlds")], ['log', tr("Журнал","Console")], ['doctor','ATL Doctor'], ['settings', tr("Настройки","Settings")]]
     : [['overview', tr("Обзор","Overview")], ['mods', tr("Моды","Mods")], ['worlds', tr("Миры","Worlds")], ['log', tr("Журнал","Console")]];
   const tab = tabs.some(t => t[0] === r.tab) ? r.tab : 'overview';
   $('#view').innerHTML = `<div class="page" style="${iconVars(it)}">
@@ -627,7 +627,7 @@ function loadTab(it, tab) {
   stopLog();
   const el = $('#tabbody');
   if (!el) return;
-  const fn = { overview: tabOverview, mods: tabMods, add: tabAdd, worlds: tabWorlds, log: tabLog, doctor: tabDoctor, settings: tabSettings }[tab];
+  const fn = { overview: tabOverview, mods: tabMods, shaders: tabShaders, add: tabAdd, worlds: tabWorlds, log: tabLog, doctor: tabDoctor, settings: tabSettings }[tab];
   Promise.resolve(fn(it, el)).catch(e => { el.innerHTML = `<div class="note warn">${esc(e.message)}</div>`; });
 }
 
@@ -645,6 +645,34 @@ async function tabOverview(it, el) {
 }
 
 /* ---- моды ---- */
+async function tabShaders(it, el) {
+  const {shaders} = await api('shaders.list', {key:it.key});
+  if (!el.isConnected) return;
+  S.shaders = {key:it.key, shaders};
+  el.innerHTML = `<div id="br-list">
+    <div class="log-bar atl-shader-bar">
+      <div class="search">${ic('search',16)}<input type="search" id="shader-q" placeholder="${tr('Поиск по шейдерам','Search shaders')}" autocomplete="off"></div>
+      <button class="btn" data-act="open-sub" data-key="${esc(it.key)}" data-sub="shaderpacks">${ic('folder',16)} ${tr('Открыть папку','Open folder')}</button>
+      <button class="btn primary" data-act="shader-browse" data-key="${esc(it.key)}">${ic('plus',16)} ${tr('Найти шейдеры','Browse shaders')}</button>
+    </div>
+    <div class="list" id="shader-list"></div></div><div id="br-detail" hidden></div>`;
+  drawShaders();
+}
+function drawShaders() {
+  const box = $('#shader-list');
+  if (!box || !S.shaders) return;
+  const q = $('#shader-q').value.trim().toLowerCase();
+  const rows = S.shaders.shaders.filter(m=>(m.name+' '+m.file).toLowerCase().includes(q));
+  if (!rows.length) {
+    box.innerHTML = `<div class="empty">${art('shaderpacks')}<h3>${q?tr('Ничего не нашлось','No results'):tr('Шейдеров пока нет','No shaders yet')}</h3>
+      <p>${q?'':tr('Найди шейдеры в каталоге или положи ZIP-файл в папку shaderpacks.','Browse shaders or place a ZIP file in shaderpacks.')}</p></div>`;
+    return;
+  }
+  box.innerHTML = rows.map(m=>`<div class="row mod-row" role="link" tabindex="0" data-act="shader-open" data-file="${esc(m.file)}">
+    <div class="row-ico">${m.icon_url?`<img src="${esc(m.icon_url)}" alt="" loading="lazy" data-seed="${esc(m.name)}">`:art(m.name)}</div>
+    <div class="row-main"><b>${esc(m.name)}${m.version?`<span class="ver">${esc(m.version)}</span>`:''}</b><small>${esc(m.file)}</small></div>
+    <span class="hint">${m.folder?tr('Папка','Folder'):esc(fmtSize(m.size))}</span></div>`).join('');
+}
 async function tabMods(it, el) {
   const d = await api('mods.list', { key: it.key });
   if (!$('#tabbody')) return;
@@ -1029,8 +1057,8 @@ let _tagRu;
 const tagName = c => loc((_tagRu ||= Object.fromEntries(Object.values(BR_TAGS).flat()))[c] || c);
 const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(S.theme?.lang === 'en' ? 'en-US' : 'ru-RU', { year: 'numeric', month: 'short', day: 'numeric' }); };
 const SIDE = { required: 'нужен', optional: 'по желанию', unsupported: 'не нужен', unknown: '—' };
-function openInstalledMod(m) {
-  const M = S.mods, it = M && getItem(M.key);
+function openInstalledMod(m, type = 'mod') {
+  const M = type === 'shader' ? S.shaders : S.mods, it = M && getItem(M.key);
   if (!M || !it || !$('#br-detail')) return;
   const id = String(m.project_id || '');
   const source = id.startsWith('cf:') ? 'curseforge' : 'modrinth';
@@ -1038,9 +1066,9 @@ function openInstalledMod(m) {
   const icon = m.icon ? 'api/modicon?key=' + enc(M.key) + '&file=' + enc(m.file) : (m.icon_url || '');
   const h = { project_id: known ? id : m.file, title: m.name, description: m.description || '', icon_url: icon, downloads: 0, author: '', categories: [] };
   S.br = {
-    ctx: M.key, it, src: source, type: 'mod', mc: it.mc_version || '', loader: it.loader?.type || '',
+    ctx: M.key, it, src: source, type, mc: it.mc_version || '', loader: it.loader?.type || '',
     installed: new Set([h.project_id]), busy: new Set(), hits: [h], localOnly: !known,
-    localDescription: m.description || ''
+    localDescription: m.description || (type === 'shader' ? tr('Локальный шейдер','Local shader pack') + ' · ' + m.file : '')
   };
   openProject(h);
 }
@@ -1051,7 +1079,7 @@ async function openProject(h) {
   $('#br-detail')?.scrollIntoView?.({ block: 'start' });
   if (B.localOnly) {
     D.p = { description: h.description, body: B.localDescription || tr("В файле мода нет описания.","There is no description in the mod file."),
-      gallery: [], categories: [], loaders: [], game_versions: [], links: {}, project_type: 'mod' };
+      gallery: [], categories: [], loaders: [], game_versions: [], links: {}, project_type: B.type };
   } else {
     try { const p = await api(B.src + '.project', { id: h.project_id }); if (S.br !== B || B.detail !== D) return; D.p = p; }
     catch (e) { if (S.br !== B || B.detail !== D) return; D.err = e.message; }
@@ -1115,16 +1143,20 @@ function drawDetail() {
     <div class="seg proj-tabs">${tabs.map(([k, t]) => `<button data-act="br-tab" data-t="${k}" class="${D.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="proj-body">${body}</div>`;
 }
-function tabAdd(it, el) { browseInto(el, it); }
-function browseInto(el, it) {
+function tabAdd(it, el) {
+  const type = S.browseShaders === it.key ? 'shader' : 'mod';
+  S.browseShaders = null;
+  browseInto(el, it, type);
+}
+function browseInto(el, it, type = 'mod') {
   const B = S.br = {
-    ctx: it ? it.key : null, it, src: 'modrinth', type: 'mod', q: '', sort: 'relevance', mc: it ? it.mc_version : '', loader: it ? (it.loader?.type || '') : '',
+    ctx: it ? it.key : null, it, src: 'modrinth', type, q: '', sort: 'relevance', mc: it ? it.mc_version : '', loader: it ? (it.loader?.type || '') : '',
     hits: [], total: 0, loading: false, err: '', installed: new Set(), busy: new Set(), seq: 0, page: 0, tags: new Set(), limit: LIMITS.includes(+(S.theme || {}).br_limit) ? +S.theme.br_limit : 20,
   };
   const types = [['mod', tr("Моды","Mods")], ['resourcepack', tr("Ресурспаки","Resource packs")], ['shader', tr("Шейдеры","Shaders")]].concat(it ? [] : [['modpack', tr("Сборки","Modpacks")]]);
   const vanilla = it && (it.loader?.type || 'vanilla') === 'vanilla';
   el.innerHTML = `<div id="br-list"><div class="filters" style="margin-bottom:10px"><div class="seg" id="br-src"><button data-act="br-src" data-s="modrinth" class="on">Modrinth</button><button data-act="br-src" data-s="curseforge">CurseForge</button></div></div>
-    <div class="search big">${ic('search', 18)}${tr("<input type=\"search\" id=\"br-q\" placeholder=\"Искать на Modrinth\" autocomplete=\"off\"></div>\n    <div class=\"filters\"><div class=\"seg\" id=\"br-types\">","<input type=\"search\" id=\"br-q\" placeholder=\"Search on Modrinth\" autocomplete=\"off\"></div>\n    <div class=\"filters\"><div class=\"seg\" id=\"br-types\">")}${types.map(([k, t]) => `<button data-act="br-type" data-t="${k}" class="${k === 'mod' ? 'on' : ''}">${t}</button>`).join('')}</div><span style="flex:1"></span>
+    <div class="search big">${ic('search', 18)}${tr("<input type=\"search\" id=\"br-q\" placeholder=\"Искать на Modrinth\" autocomplete=\"off\"></div>\n    <div class=\"filters\"><div class=\"seg\" id=\"br-types\">","<input type=\"search\" id=\"br-q\" placeholder=\"Search on Modrinth\" autocomplete=\"off\"></div>\n    <div class=\"filters\"><div class=\"seg\" id=\"br-types\">")}${types.map(([k, t]) => `<button data-act="br-type" data-t="${k}" class="${k === B.type ? 'on' : ''}">${t}</button>`).join('')}</div><span style="flex:1"></span>
       ${it ? `${tr("<span class=\"chip\">для ","<span class=\"chip\">For ")}${esc(it.mc_version)}</span>${loaderChip(it)}`
       : `${tr("<select id=\"br-mc\" aria-label=\"Версия Minecraft\"><option value=\"\">Любая версия</option></select><select id=\"br-ld\" aria-label=\"Загрузчик\"><option value=\"\">Любой загрузчик</option>","<select id=\"br-mc\" aria-label=\"Minecraft version\"><option value=\"\">Any version</option></select><select id=\"br-ld\" aria-label=\"Loader\"><option value=\"\">Any mod loader</option>")}${['fabric', 'quilt', 'forge', 'neoforge'].map(k => `<option value="${k}">${LOADER_NAMES[k]}</option>`).join('')}</select>`}${tr("\n      <button type=\"button\" class=\"vsel-btn\" id=\"br-tagbtn\" data-act=\"br-tags-toggle\" hidden></button><div class=\"vsel\" id=\"br-lim\"></div>\n      <select id=\"br-sort\" aria-label=\"Сортировка\">","\n      <button type=\"button\" class=\"vsel-btn\" id=\"br-tagbtn\" data-act=\"br-tags-toggle\" hidden></button><div class=\"vsel\" id=\"br-lim\"></div>\n      <select id=\"br-sort\" aria-label=\"Sorting\">")}${[['relevance', tr("По релевантности","By relevance")], ['downloads', tr("По загрузкам","By downloads")], ['newest', tr("Новые","New")], ['updated', tr("Обновлённые","Updated")]].map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></div>
     <div class="tags" id="br-tags"></div>
@@ -1182,8 +1214,8 @@ function drawHits(animate = false) {
       : done ? `<button class="btn" disabled>${ic('check', 16)}${tr(" Установлено</button>"," Installed</button>")}`
         : `<button class="btn primary" data-act="br-install" data-pid="${esc(h.project_id)}">${ic('download', 16)} ${label}</button>`;
     const open = ` data-act="br-open" data-pid="${esc(h.project_id)}"`;
-    return `<article class="hit"><div class="hit-icon ${open ? 'link' : ''}"${open}>${h.icon_url ? `<img src="${esc(h.icon_url)}" alt="" loading="lazy" data-seed="${esc(h.project_id)}">` : art(h.project_id)}</div>
-      <div class="hit-main"><h3>${open ? `<a href="#" class="plink"${open}>${esc(h.title)}</a>` : esc(h.title)}<span class="by">${esc(h.author)}</span></h3><p>${esc(h.description)}</p>
+    return `<article class="hit"${open}><div class="hit-icon link">${h.icon_url ? `<img src="${esc(h.icon_url)}" alt="" loading="lazy" data-seed="${esc(h.project_id)}">` : art(h.project_id)}</div>
+      <div class="hit-main"><h3><a href="#" class="plink"${open}>${esc(h.title)}</a><span class="by">${esc(h.author)}</span></h3><p>${esc(h.description)}</p>
         <div class="chips">${h.categories.map(c => `<span class="chip">${esc(c)}</span>`).join('')}<button class="btn ghost sm site" data-act="open-url" data-url="${B.src === 'curseforge' ? esc(h.site_url) : 'https://modrinth.com/project/' + esc(h.project_id)}">${ic('link', 13)}${tr(" На сайте</button></div></div>\n      <div class=\"hit-side\">"," On the website</button></div></div>\n      <div class=\"hit-side\">")}${btn}<span class="dl">${ic('download', 13)} ${esc(fmtNum(h.downloads))}</span></div></article>`;
   }).join('');
   if (animate) box.querySelectorAll('.hit').forEach((el, i) => { el.style.setProperty('--i', Math.min(i, 14)); el.classList.add('stag'); });
@@ -2012,7 +2044,11 @@ function settingsHTML() {
 
 /* ====================== сеть: комнаты ====================== */
 function networkHTML() {
-  return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Сеть</h1><p class=\"sub\">Играйте вместе по сети без настройки роутера и без VPN</p></div></div><div id=\"net-box\" class=\"form-narrow\" style=\"display:grid;gap:18px\"><span class=\"spin\"></span></div></div>","<div class=\"page\"><div class=\"page-head\"><div><h1>Net</h1><p class=\"sub\">Play together online without setting up a router or VPN</p></div></div><div id=\"net-box\" class=\"form-narrow\" style=\"display:grid;gap:18px\"><span class=\"spin\"></span></div></div>")}`;
+  return `<div class="page atl-network">
+    <div class="page-head"><div><h1>${tr('Сеть','Network')}</h1>
+      <p class="sub">${tr('Играйте вместе по сети без настройки роутера и без VPN','Play together without port forwarding or a VPN')}</p></div></div>
+    <div class="atl-net-grid"><div id="net-box" class="atl-stack"><span class="spin"></span></div>
+    <aside id="atl-friends" class="atl-stack" aria-label="ATL Friends"><span class="spin"></span></aside></div></div>`;
 }
 async function loadNetwork(st) {
   const box = $('#net-box'); if (!box) return;
@@ -2279,6 +2315,8 @@ const A = {
   'ms-code': () => msLogin(true),
   'ms-cancel': () => { api('accounts.ms_cancel').catch(() => { }); closeModal(); },
   /* моды */
+  'shader-browse': el => { S.browseShaders = el.dataset.key; goInst(el.dataset.key, 'add'); },
+  'shader-open': el => { const m = S.shaders?.shaders.find(x => x.file === el.dataset.file); if (m) openInstalledMod(m, 'shader'); },
   'mod-open': el => { const m = S.mods?.mods.find(x => x.file === el.dataset.file); if (m) openInstalledMod(m); },
   'mods-add': () => { const f = $('#file-mod'); f.onchange = () => uploadFiles([...f.files], 'mods'); f.click(); },
   'mod-toggle': async el => { try { await api('mods.toggle', { key: S.mods.key, file: el.dataset.file }); S.mods = { ...(await api('mods.list', { key: S.mods.key })), key: S.mods.key, local: true }; } catch (e) { toast(e.message, 'error'); } drawMods(); },
@@ -2403,6 +2441,8 @@ document.addEventListener('click', e => {
   if (!e.target.closest('#br-lim') && $('#br-lim .vsel-menu')) drawLimit(false);
   if (!el) { if (!e.target.closest('.pop')) closePop(); return; }
   if (el.dataset.act === 'mod-open' && e.target.closest('button, input, label, select, a')) return;
+  if (el.dataset.act === 'br-open' && el.tagName === 'ARTICLE' &&
+      (e.target.closest('button,input,select,label,a') || window.getSelection()?.toString())) return;
   const fn = A[el.dataset.act];
   if (!fn) return;
   if (el.tagName === 'A') e.preventDefault();
@@ -2416,6 +2456,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const id = e.target.id;
   if (id === 'lib-q') { S.lib.q = e.target.value; $('#grid').innerHTML = gridHTML(); $('#hero').innerHTML = heroHTML(); }
+  else if (id === 'shader-q') drawShaders();
   else if (id === 'mod-q') { S.modq = e.target.value; drawMods(); }
   else if (id === 'br-q') debouncedBr(e.target.value);
   else if (id && id.startsWith('th-event-')) { const v = id.slice(9), t = { ...(S.theme || {}) }; if (v !== 'off' && t.style) { toast(tr("Нельзя включить сезон или праздник вместе со стилем. Сначала выбери «Стандартный» стиль.","You cannot include a season or holiday along with a style. First, select the \"Standard\" style."), 'error'); render(); return; } if (v === 'off') delete t.event; else t.event = v; setTheme(t); render(); }
@@ -2486,7 +2527,7 @@ function render(opts = {}) {
   else if (r.name === 'skins') { v.innerHTML = skinsHTML(); if (opts.soft && S.sk) drawSkins(); else loadSkins(); }
   else if (r.name === 'profile') renderProfile(v).catch(e=>toast(e.message,'error'));
   else if (r.name === 'friends') friendsPage(v);
-  else if (r.name === 'network') { v.innerHTML = networkHTML(); $('.page-head',v).insertAdjacentHTML('beforeend',atlButton('nav','ATL Friends','data-to="friends"','primary')); S.netSig = ''; loadNetwork(); }
+  else if (r.name === 'network') { v.innerHTML = networkHTML(); S.netSig = ''; loadNetwork(); mountFriends(); }
   else if (r.name === 'news') { v.innerHTML = newsHTML(); loadNews(); }
   else if (r.name === 'settings') v.innerHTML = settingsHTML();
   else if (r.name === 'i') renderInstance(r);

@@ -254,6 +254,14 @@ assert.equal(extras.coverArt({}),'<icon>');
 assert.equal((extras.activityHTML({}).match(/<i title=/g)||[]).length,84);
 assert.doesNotMatch(extras.friendRow('peer',{name:'<img>',online:true,status:'<script>'},false),/<img>|<script>/);
 assert.match(extras.doctorAdvice('ram'),/memory/i);
+assert.match(hitBox.innerHTML,/<article class="hit" data-act="br-open" data-pid="x">/);
+assert.match(hitBox.innerHTML,/data-act="br-install"/);
+assert.match(source,/\['shaders', tr\('Шейдеры','Shaders'\)\]/);
+assert.match(section('function networkHTML()', 'async function loadNetwork'),/id="atl-friends"/);
+const waiting=extras.friendRow('peer',{alias:'Alex',delivery:'delivered'},false);
+assert.match(waiting,/Delivered/);assert.doesNotMatch(waiting,/friend-share/);
+assert.match(extras.friendRow('peer',{alias:'Alex',delivery:'unreachable'},false),/friend-retry/);
+assert.match(extras.friendRow('peer',{alias:'Alex',confirmed:true},false),/Offline/);
 for(const mode of ['run','walk','wave','jump','crouch']){
   const pose=viewer.skinMotion(.35,false,mode);
   const a=pose.rightArm([-6,9.5,0]), b=pose.rightArm([-6,19.5,0]);
