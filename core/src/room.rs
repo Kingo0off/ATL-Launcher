@@ -69,6 +69,11 @@ pub struct Active {
 }
 
 impl Active {
+    #[cfg(test)]
+    pub(crate) fn test_host(code: String) -> Self {
+        Self { mode: "host", code, info: Arc::new(Info::default()), rt: None }
+    }
+
     pub fn stop(mut self) {
         self.shutdown();
     }

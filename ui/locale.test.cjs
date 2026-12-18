@@ -303,3 +303,25 @@ console.log('Friends escaping, animated covers, activity and articulated motions
   assert.equal(submit.readVersions().loader.version,'47.4.9');
   console.log('Loader selection, stale responses and manual pin OK');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+// Exercise the actual handlers, including the formerly undefined share contact.
+(async()=>{
+  let dialog,joined;
+  const ui={...extras, S:{}, locals:()=>[{key:'local:sky',name:'Sky'}],modal:cfg=>{dialog=cfg},
+    route:()=>({name:'network'}),toast:()=>{},confirmBox:async()=>true,
+    api:async(name,p)=>{assert.equal(name,'room.join');return {mode:'guest',code:p.code,listen_port:27654}},
+    netRun:async run=>{joined=await run()}};
+  vm.createContext(ui);
+  vm.runInContext(featureSource,ui);
+  const a=vm.runInContext("friendsData={contacts:{peer:{confirmed:true,alias:'Alex',name:'Example',online:true,share:'local:sky',room:'xyz'}}};atlActions",ui);
+  const el={dataset:{id:'peer'}};
+  a['friend-share'](el);
+  assert.match(dialog.body,/value="local:sky" selected/);
+  assert.match(dialog.foot,/data-act="share-save"/);
+  await a['friend-profile'](el);
+  assert.match(dialog.body,/Example/);
+  await a['friend-join'](el);
+  assert.equal(joined.code,'xyz');
+  assert.equal(joined.listen_port,27654);
+  console.log('Sharing, profile and room actions OK');
+})().catch(err=>{console.error(err);process.exitCode=1});

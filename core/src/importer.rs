@@ -1,4 +1,7 @@
-//! Импорт сборок (.mrpack, CurseForge, экспорт ATL Launcher, Prism/MultiMC) и экспорт в .zip.
+//! Импорт сборок (.mrpack, CurseForge, экспорт ATL Launcher, Prism/MultiMC) и экспорт в .zip и .mrpack.
+#[path = "mrpack.rs"]
+mod mrpack;
+pub use mrpack::export_mrpack;
 use crate::catalog::{cf_dir_for, cf_lookup_files, cf_lookup_mods, cf_sha1, CF_PREFIX};
 use crate::instances::{save_track, Store};
 use crate::net::{download_many, Endpoints, Progress, Task};

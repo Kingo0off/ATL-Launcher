@@ -10,6 +10,11 @@ use std::collections::{BTreeMap, HashSet};
 use tokio::time::timeout;
 
 const PROTOCOL: &[u8] = b"atl/friends/1";
+const FRIEND_REQUEST: u8 = 1;
+const PROFILE_LOOKUP: u8 = 2;
+// A hint to refresh over the authenticated peer connection. No code or payload
+// is accepted from a notification. Older clients still use periodic polling.
+const REFRESH: u8 = 3;
 const LIMIT: usize = 256 * 1024;
 #[derive(Default, Debug)]
 struct Presence {
@@ -17,6 +22,7 @@ struct Presence {
     requests: HashSet<String>,
     blocked: HashSet<String>,
     inbox: Option<PathBuf>,
+    profile_dir: Option<PathBuf>,
     delivery: HashMap<String, &'static str>,
     outgoing: HashMap<String, Value>,
     peers: HashMap<String, (Instant, Value)>,
@@ -28,6 +34,7 @@ impl Presence {
         let path = dir.join("friends-inbox.json");
         let mut state = Self {
             inbox: Some(path.clone()),
+            profile_dir: Some(dir.to_owned()),
             ..Self::default()
         };
         state.contacts = cfg["contacts"]
@@ -118,7 +125,7 @@ impl Presence {
     }
 }
 #[derive(Clone, Debug)]
-struct Handler(Arc<Mutex<Presence>>);
+struct Handler(Arc<Mutex<Presence>>, Endpoint);
 impl ProtocolHandler for Handler {
     async fn accept(&self, conn: Connection) -> Result<(), AcceptError> {
         let id = conn.remote_id().to_string();
@@ -126,10 +133,38 @@ impl ProtocolHandler for Handler {
             let Ok((mut send, mut recv)) = conn.accept_bi().await else {
                 return;
             };
-            if recv.read_to_end(1).await.ok().as_deref() != Some(&[1][..]) {
-                return;
-            }
-            let value = self.0.lock().unwrap().reply(&id);
+            let value = match recv.read_to_end(1).await.ok().as_deref() {
+                Some([FRIEND_REQUEST]) => self.0.lock().unwrap().reply(&id),
+                Some([REFRESH]) => {
+                    let allowed = {
+                        let d = self.0.lock().unwrap();
+                        d.contacts.contains(&id) && !d.blocked.contains(&id)
+                    };
+                    if allowed {
+                        Link::request(&self.1, &self.0, id.clone());
+                    }
+                    Value::Null
+                }
+                Some([PROFILE_LOOKUP]) => {
+                    // Looking up a public card must never add a contact or send an invitation.
+                    let dir = {
+                        let d = self.0.lock().unwrap();
+                        if d.blocked.contains(&id) {
+                            None
+                        } else {
+                            d.profile_dir.clone()
+                        }
+                    };
+                    if let Some(dir) = dir {
+                        tokio::task::spawn_blocking(move || public_profile(&dir))
+                            .await
+                            .unwrap_or_default()
+                    } else {
+                        Value::Null
+                    }
+                }
+                _ => return,
+            };
             let bytes = value.to_string();
             if bytes.len() <= LIMIT && send.write_all(bytes.as_bytes()).await.is_ok() {
                 let _ = send.finish();
@@ -161,7 +196,7 @@ impl Link {
                 .await
                 .map_err(|e| e.to_string())?;
             let router = Router::builder(ep.clone())
-                .accept(PROTOCOL, Handler(data.clone()))
+                .accept(PROTOCOL, Handler(data.clone(), ep.clone()))
                 .spawn();
             tokio::spawn(async move {
                 let _keep = router;
@@ -183,16 +218,32 @@ impl Link {
         });
         Ok(Self { endpoint, rt, data })
     }
+    fn notify(&self, id: &str) {
+        let Ok(peer) = id.parse::<EndpointId>() else {
+            return;
+        };
+        let ep = self.endpoint.clone();
+        self.rt.spawn(async move {
+            let _ = timeout(
+                Duration::from_secs(12),
+                Self::exchange(&ep, peer.into(), REFRESH),
+            )
+            .await;
+        });
+    }
     fn fetch(&self, id: String) {
         let _guard = self.rt.enter();
         Self::request(&self.endpoint, &self.data, id);
     }
-    async fn exchange(ep: &Endpoint, peer: iroh::EndpointAddr) -> Option<Value> {
+    async fn exchange(ep: &Endpoint, peer: iroh::EndpointAddr, op: u8) -> Option<Value> {
         let c = ep.connect(peer, PROTOCOL).await.ok()?;
         let (mut send, mut recv) = c.open_bi().await.ok()?;
-        send.write_all(&[1]).await.ok()?;
+        send.write_all(&[op]).await.ok()?;
         send.finish().ok()?;
-        let bytes = recv.read_to_end(LIMIT).await.ok()?;
+        let bytes = recv
+            .read_to_end(if op == PROFILE_LOOKUP { 2048 } else { LIMIT })
+            .await
+            .ok()?;
         serde_json::from_slice::<Value>(&bytes).ok()
     }
     fn request(endpoint: &Endpoint, data: &Arc<Mutex<Presence>>, id: String) {
@@ -206,7 +257,11 @@ impl Link {
         let state = data.clone();
         tokio::spawn(async move {
             let _ = timeout(Duration::from_secs(8), ep.online()).await;
-            let result = timeout(Duration::from_secs(25), Self::exchange(&ep, peer.into())).await;
+            let result = timeout(
+                Duration::from_secs(25),
+                Self::exchange(&ep, peer.into(), FRIEND_REQUEST),
+            )
+            .await;
             state.lock().unwrap().received(id, result.ok().flatten());
         });
     }
@@ -245,7 +300,119 @@ fn safe_text(v: &Value, max: usize) -> String {
         .take(max)
         .collect()
 }
+fn card(name: &Value, profile: &Value) -> Value {
+    let frame = match popt(profile, "frame") {
+        v @ ("gold" | "ice" | "mint") => v,
+        _ => "violet",
+    };
+    json!({"name":safe_text(name,32),"status":safe_text(&profile["status"],80),"frame":frame})
+}
+
+fn public_profile(dir: &Path) -> Value {
+    // Read the active account and its opt-in at request time, including after logout.
+    let cfg = settings::load(dir);
+    let selected = cfg
+        .get("last_account")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let list = accounts::load(dir);
+    let Some(a) = list
+        .iter()
+        .find(|a| a["uuid"] == selected)
+        .or_else(|| list.first())
+    else {
+        return Value::Null;
+    };
+    let uuid = popt(a, "uuid");
+    if !valid_id(uuid) {
+        return Value::Null;
+    }
+    let p = read_json(&dir.join("players").join(uuid).join("profile.json")).unwrap_or_default();
+    if p["public"] != true {
+        return Value::Null;
+    }
+    card(&a["name"], &p)
+}
+
+fn details(value: &Value) -> Value {
+    if !value.is_object() {
+        return Value::Null;
+    }
+    json!({"favorite":safe_text(&value["favorite"],72),
+        "seconds":value["seconds"].as_u64().unwrap_or(0).min(10_000_000_000),
+        "sessions":value["sessions"].as_u64().unwrap_or(0).min(100_000_000)})
+}
+
 impl Api {
+    pub(super) fn revoke_invites(&self) {
+        let Ok(mut state) = self.friends.lock() else {
+            return;
+        };
+        let invites = std::mem::take(&mut state.invites);
+        if let Some(link) = &state.link {
+            for id in invites.keys() {
+                if let Some(v) = link.data.lock().unwrap().outgoing.get_mut(id) {
+                    v["room"] = Value::Null;
+                }
+                link.notify(id);
+            }
+        }
+    }
+
+    pub(super) fn mark_profile_changed(&self) {
+        if let Ok(mut state) = self.friends.lock() {
+            state.last = None;
+            if let Some(link) = &state.link {
+                link.data.lock().unwrap().outgoing.clear();
+            }
+        }
+    }
+
+    pub(super) fn lookup_profile(&self, code: &str) -> ApiResult {
+        let peer = code
+            .trim()
+            .parse::<EndpointId>()
+            .map_err(|_| "PROFILE_CODE")?;
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        {
+            // Do not hold the friends lock while waiting for the remote device.
+            let state = self.friends.lock().map_err(|_| "PROFILE_OFFLINE")?;
+            let link = state.link.as_ref().ok_or("PROFILE_DISABLED")?;
+            if peer == link.endpoint.id() {
+                return Err("PROFILE_SELF".into());
+            }
+            if link
+                .data
+                .lock()
+                .unwrap()
+                .blocked
+                .contains(&peer.to_string())
+            {
+                return Err("PROFILE_PRIVATE".into());
+            }
+            let ep = link.endpoint.clone();
+            link.rt.spawn(async move {
+                let v = timeout(
+                    Duration::from_secs(14),
+                    Link::exchange(&ep, peer.into(), PROFILE_LOOKUP),
+                )
+                .await;
+                let _ = tx.send(v.ok().flatten());
+            });
+        }
+        let v = rx
+            .recv_timeout(Duration::from_secs(15))
+            .ok()
+            .flatten()
+            .ok_or("PROFILE_OFFLINE")?;
+        if popt(&v, "name").is_empty() {
+            return Err("PROFILE_PRIVATE".into());
+        }
+        let mut profile = card(&v["name"], &v);
+        profile["id"] = json!(peer.to_string());
+        Ok(profile)
+    }
+
     pub(super) fn friends(&self, p: &Value) -> ApiResult {
         let mut state = self.friends.lock().map_err(|_| "Friends unavailable")?;
         let file = self.dir.join("friends.json");
@@ -342,6 +509,9 @@ impl Api {
                     cfg["blocked"][&id] = json!(true);
                 }
                 "invite" if contacts.contains_key(&id) && room["mode"] == "host" => {
+                    if contacts[&id]["confirmed"] != true {
+                        return Err("Дождись подтверждения дружбы / Wait for approval".into());
+                    }
                     if state
                         .invites
                         .get(&id)
@@ -357,7 +527,17 @@ impl Api {
                 "share" if contacts.contains_key(&id) => {
                     let key = popt(p, "key");
                     if !key.is_empty() {
-                        self.local_ref(key)?;
+                        let instance = self.local_ref(key)?;
+                        if contacts[&id]["confirmed"] != true {
+                            return Err("Подожди подтверждения дружбы / Wait for approval".into());
+                        }
+                        let pack = super::sync_pack::snapshot(&instance, &mut state.packs)?;
+                        if pack.to_string().len() > LIMIT - 8192 {
+                            return Err(
+                                "ATL Sync: список модов слишком большой / Mod list too large"
+                                    .into(),
+                            );
+                        }
                     }
                     contacts[&id]["share"] = json!(key);
                 }
@@ -391,7 +571,8 @@ impl Api {
         let contacts = cfg["contacts"].as_object().unwrap();
         let initial = state.last.is_none();
         let now = Instant::now();
-        if !op.is_empty()
+        if changed
+            || !op.is_empty()
             || state
                 .last
                 .is_none_or(|t| t.elapsed() >= Duration::from_secs(15))
@@ -399,6 +580,7 @@ impl Api {
             state.last = Some(now);
             let acc = self.current_account().unwrap_or_default();
             let profile = self.profile_data();
+            let summary = self.friend_details(&acc, &profile);
             let active = self.run.tasks.lock().ok().and_then(|m| {
                 m.iter()
                     .find(|(_, t)| t.phase() == "running")
@@ -416,7 +598,18 @@ impl Api {
                     used.insert(key.to_string());
                     super::sync_pack::snapshot(&r, &mut state.packs).ok()
                 });
-                outgoing.insert(id.clone(),json!({"name":safe_text(&acc["name"],32),"status":profile["status"],"playing":playing,"room":state.invites.get(id),"pack":pack}));
+                let mut payload = card(&acc["name"], &profile);
+                payload["playing"] = json!(playing);
+                payload["room"] = json!(state.invites.get(id));
+                if c["confirmed"] == true {
+                    payload["details"] = details(&summary);
+                    if let Some(pack) = pack {
+                        if pack.to_string().len() <= LIMIT - 8192 {
+                            payload["pack"] = pack;
+                        }
+                    }
+                }
+                outgoing.insert(id.clone(), payload);
             }
             state.packs.retain(|k, _| used.contains(k));
             {
@@ -428,6 +621,9 @@ impl Api {
                     .flat_map(|m| m.keys().cloned())
                     .collect();
                 d.outgoing = outgoing;
+            }
+            if matches!(op, "share" | "invite") {
+                state.link.as_ref().unwrap().notify(popt(p, "id"));
             }
             if initial || !op.is_empty() {
                 for id in contacts.keys() {
@@ -459,6 +655,7 @@ impl Api {
             let delivery = d.delivery.get(id).copied().unwrap_or("sending");
             list.insert(id,json!({"alias":c["alias"],"confirmed":c["confirmed"] == true || online.is_some(),
               "delivery":delivery, "online":online.is_some(),"name":safe_text(&v["name"],32),
+              "frame":card(&v["name"],v)["frame"],"details":details(&v["details"]),
               "status":safe_text(&v["status"],80),"playing":safe_text(&v["playing"],80),"room":room,"pack":pack,
               "installed":installed,"share_error":share_error,"share":c["share"],"invited":state.invites.contains_key(id)}));
         }
@@ -558,6 +755,49 @@ mod tests {
         assert_eq!(accepted["requests"], json!([]));
         assert_eq!(accepted["contacts"][&peer]["confirmed"], true);
         assert_eq!(data.lock().unwrap().reply(&peer)["name"], "ElyTester");
+        // A public card has a separate, much smaller allowlist than a friend reply.
+        let local = api.store.save(&json!({"name":"Night Sky","mc_version":"1.21.1","loader":{"type":"fabric","version":"0.16.0"}})).unwrap();
+        let key = format!("local:{}", local["id"].as_str().unwrap());
+        api.player_call(
+            "profile.save",
+            &json!({"frame":"gold","favorite":key,"status":"hello","details":true}),
+        )
+        .unwrap();
+        assert_eq!(public_profile(&dir), Value::Null);
+        api.player_call(
+            "profile.save",
+            &json!({"frame":"gold","favorite":key,"status":"hello","details":true,"public":true}),
+        )
+        .unwrap();
+        assert_eq!(
+            public_profile(&dir),
+            json!({"name":"ElyTester","status":"hello","frame":"gold"})
+        );
+        let shared = api
+            .friends(&json!({"op":"share","id":peer,"key":key}))
+            .unwrap();
+        assert_eq!(shared["contacts"][&peer]["share"], key);
+        let reply = data.lock().unwrap().reply(&peer);
+        assert_eq!(reply["details"]["favorite"], "Night Sky");
+        assert_eq!(reply["pack"]["name"], "Night Sky");
+        assert!(super::super::sync_pack::validated(&reply["pack"]).is_ok());
+        api.friends(&json!({"op":"share","id":peer,"key":""}))
+            .unwrap();
+        assert!(data.lock().unwrap().reply(&peer)["pack"].is_null());
+        api.player_call("profile.save", &json!({"public":false}))
+            .unwrap();
+        assert!(public_profile(&dir).is_null());
+        let room_code = SecretKey::from_bytes(&[5; 32]).public().to_string();
+        *api.room.lock().unwrap() = Some(crate::room::Active::test_host(room_code.clone()));
+        let invite = json!({"op":"invite","id":peer});
+        let sent = api.friends(&invite).unwrap();
+        assert_eq!(sent["contacts"][&peer]["invited"], true);
+        assert_eq!(data.lock().unwrap().reply(&peer)["room"], room_code);
+        api.friends(&invite).unwrap();
+        assert!(data.lock().unwrap().reply(&peer)["room"].is_null());
+        api.friends(&invite).unwrap();
+        api.room_leave();
+        assert!(data.lock().unwrap().reply(&peer)["room"].is_null());
         api.friends(&json!({"op":"reset"})).unwrap();
         assert!(!dir.join("friends-inbox.json").exists());
         std::fs::remove_dir_all(dir).unwrap();
@@ -582,15 +822,46 @@ mod tests {
             let host = local().await;
             let guest = local().await;
             let address = iroh::EndpointAddr::new(host.id()).with_ip_addr(host.bound_sockets()[0]);
-            let state = Arc::new(Mutex::new(Presence::default()));
+            let dir =
+                std::env::temp_dir().join(format!("atl-public-card-{}", rand::random::<u64>()));
+            std::fs::create_dir_all(&dir).unwrap();
+            accounts::save(
+                &dir,
+                &[json!({"name":"Mira","uuid":"abc","type":"ms","access_token":"secret"})],
+            )
+            .unwrap();
+            let state = Arc::new(Mutex::new(Presence::restore(&dir, &json!({}))));
             let router = Router::builder(host.clone())
-                .accept(PROTOCOL, Handler(state.clone()))
+                .accept(PROTOCOL, Handler(state.clone(), host.clone()))
                 .spawn();
             let id = guest.id().to_string();
+            let lookup = || async {
+                timeout(
+                    Duration::from_secs(8),
+                    Link::exchange(&guest, address.clone(), PROFILE_LOOKUP),
+                )
+                .await
+                .unwrap()
+                .unwrap()
+            };
+            assert!(lookup().await.is_null());
+            crate::util::write_json(
+                &dir.join("players/abc/profile.json"),
+                &json!({"public":true,"status":"hello","favorite":"private","frame":"ice"}),
+            )
+            .unwrap();
+            assert_eq!(
+                lookup().await,
+                json!({"name":"Mira","status":"hello","frame":"ice"})
+            );
+            assert!(state.lock().unwrap().requests.is_empty());
+            state.lock().unwrap().blocked.insert(id.clone());
+            assert!(lookup().await.is_null());
+            state.lock().unwrap().blocked.clear();
             let read = || async {
                 timeout(
                     Duration::from_secs(8),
-                    Link::exchange(&guest, address.clone()),
+                    Link::exchange(&guest, address.clone(), FRIEND_REQUEST),
                 )
                 .await
                 .unwrap()
@@ -611,6 +882,7 @@ mod tests {
             assert_eq!(read().await, json!("queued"));
             router.shutdown().await.unwrap();
             guest.close().await;
+            std::fs::remove_dir_all(&dir).unwrap();
         });
     }
 }

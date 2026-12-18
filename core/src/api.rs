@@ -426,6 +426,7 @@ impl Api {
     fn room_leave(&self) {
         let old = self.room.lock().ok().and_then(|mut g| g.take());
         if let Some(a) = old {
+            self.revoke_invites();
             a.stop();
         }
     }
@@ -712,6 +713,7 @@ impl Api {
     pub fn call(&self, name: &str, p: &Value) -> ApiResult {
         match name {
             "friends" => self.friends(p),
+            "friends.profile" => self.lookup_profile(pstr(p,"id")?),
             "sync.install" => self.sync_install(p),
             "profile" | "profile.save" | "cover.clear" => self.player_call(name,p),
             "doctor" => self.diagnose(pstr(p,"key")?),
@@ -991,7 +993,11 @@ impl Api {
             }
             "instances.export" => {
                 let r = self.local_ref(pstr(p, "key")?)?;
-                let path = crate::importer::export_zip(&self.dir, &r.inst, &r.gdir, p["include_worlds"].as_bool().unwrap_or(false))?;
+                let path = match popt(p,"format") {
+                    "mrpack" => crate::importer::export_mrpack(&self.dir, &self.endpoints, &r.inst, &r.gdir, p["include_config"] == true, p["links"] == true)?,
+                    "" | "zip" => crate::importer::export_zip(&self.dir, &r.inst, &r.gdir, p["include_worlds"] == true)?,
+                    _ => return Err("Unknown export format".into()),
+                };
                 let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
                 Ok(json!({"path": path.to_string_lossy(), "size": size}))
             }

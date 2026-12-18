@@ -61,7 +61,27 @@ impl Api {
             return json!({});
         };
         let v = read_json(&dir.join("profile.json")).unwrap_or_default();
-        json!({"status":popt(&v,"status"),"frame":popt(&v,"frame"),"favorite":popt(&v,"favorite"),"banner":dir.join("banner.png").exists()})
+        json!({"status":popt(&v,"status"),"frame":popt(&v,"frame"),"favorite":popt(&v,"favorite"),"banner":dir.join("banner.png").exists(),"public":v["public"]==true,"details":v["details"]==true})
+    }
+    /// Only aggregates and a display name may leave this device with consent.
+    pub(super) fn friend_details(&self, account: &Value, profile: &Value) -> Value {
+        let uuid = popt(account, "uuid");
+        if profile["details"] != true || !valid_id(uuid) {
+            return Value::Null;
+        }
+        let stats = read_json(&self.dir.join("players").join(uuid).join("activity.json"))
+            .unwrap_or_default();
+        let total = stats["packs"]
+            .as_object()
+            .into_iter()
+            .flat_map(|m| m.values())
+            .filter_map(Value::as_u64)
+            .fold(0u64, u64::saturating_add);
+        let favorite = self
+            .local_ref(popt(profile, "favorite"))
+            .ok()
+            .map(|r| r.name);
+        json!({"favorite":favorite,"seconds":total,"sessions":stats["sessions"].as_u64().unwrap_or(0)})
     }
     pub(super) fn player_call(&self, op: &str, p: &Value) -> ApiResult {
         if op == "cover.clear" {
@@ -92,12 +112,15 @@ impl Api {
             };
             crate::util::write_json(
                 &dir.join("profile.json"),
-                &json!({"status":status,"favorite":favorite,"frame":frame}),
+                &json!({"status":status,"favorite":favorite,"frame":frame,"public":p["public"]==true,"details":p["details"]==true}),
             )
             .map_err(|e| e.to_string())?;
             if p["clear"] == true && dir.join("banner.png").exists() {
                 fs::remove_file(dir.join("banner.png")).map_err(|e| e.to_string())?;
             }
+        }
+        if op == "profile.save" {
+            self.mark_profile_changed();
         }
         let _g = self.run.stats.lock();
         Ok(

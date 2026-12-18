@@ -81,7 +81,12 @@ async function renderProfile(v) {
     <label class="fld"><span>${tr('Любимая сборка','Favorite instance')}</span><select id="atl-favorite">${packSelect(p.favorite)}</select></label></div>
     <div class="atl-between"><div class="atl-line">${tr('Рамка','Frame')} ${Object.entries(frames).map(([k,color],i)=>`<button class="atl-swatch" style="--frame:${color}" aria-label="${tr(['Фиолетовый','Мятный','Золотой','Голубой'][i],k)}" aria-pressed="${(p.frame||'violet')===k}" data-act="frame" data-frame="${k}"></button>`).join('')}</div>
     ${atlButton('profile-save',tr('Сохранить','Save'),'','primary')}</div>
-    <p class="hint">${tr('Друзьям виден статус. Баннер, рамка и статистика хранятся на этом компьютере.','Friends see your status. Your banner, frame and stats stay on this computer.')}</p></section>
+    <div class="atl-visibility">
+      <b>${tr('Видимость профиля','Profile visibility')}</b>
+      <label class="chk"><input type="checkbox" id="atl-public" ${p.public?'checked':''}><span>${tr('Показывать ник, статус и рамку всем, у кого есть мой код ATL Friends','Show my name, status and frame to anyone with my ATL Friends code')}</span></label>
+      <label class="chk"><input type="checkbox" id="atl-details" ${p.details?'checked':''}><span>${tr('Показывать друзьям любимую сборку, время в игре и число сессий','Show friends my favorite instance, playtime and session count')}</span></label>
+      <p class="hint">${tr('Профиль доступен, пока включён ATL Friends. Друзья видят ник, рамку, статус и текущую игру. Баннер и история игр остаются на устройстве.','Your profile is available while ATL Friends is enabled. Friends see your name, frame, status and current game. Your banner and play history stay on this device.')}</p>
+    </div></section>
     ${activityHTML(stats||{})}`;
   hydrateAvatars(box);
 }
@@ -106,7 +111,7 @@ atlActions['banner-pick']=()=>{
 atlActions['banner-remove']=()=>{$('#atl-banner-file')._blob=null;$('.atl-banner img')?.remove()};
 atlActions['profile-save']=async el=>{
   const blob=$('#atl-banner-file')._blob;
-  const params={clear:blob===null,status:$('#atl-status').value,frame:$('.atl-swatch[aria-pressed=true]').dataset.frame,favorite:$('#atl-favorite').value};
+  const params={public:$('#atl-public').checked,details:$('#atl-details').checked,clear:blob===null,status:$('#atl-status').value,frame:$('.atl-swatch[aria-pressed=true]').dataset.frame,favorite:$('#atl-favorite').value};
   el.disabled=true;
   try{
     if(blob)await upload('banner',{},new File([blob],'banner.png',{type:'image/png'}));
@@ -131,14 +136,14 @@ function friendRow(id,c,host){
     c.delivery==='unknown'?tr('Доставка не подтверждена','Delivery not confirmed'):
     tr('Отправляем заявку…','Sending request…');
   return `<article class="atl-peer atl-stack">
-    <div class="atl-between"><div class="atl-peer-info"><span class="atl-avatar">${esc(Array.from(title)[0].toUpperCase())}<i class="atl-light ${c.online?'on':''}"></i></span>
-      <div><b>${esc(title)}</b><div class="hint">${esc(status)}</div></div></div>
+    <div class="atl-between"><button type="button" class="atl-peer-info atl-peer-link" data-act="friend-profile" ${a} title="${tr('Открыть профиль','View profile')}">
+      <span class="atl-avatar">${esc(Array.from(title)[0].toUpperCase())}<i class="atl-light ${c.online?'on':''}"></i></span>
+      <span><b>${esc(title)}</b><span class="hint">${esc(status)}</span></span></button>
       ${btn('friend-remove',known?tr('Убрать','Remove'):tr('Отменить','Cancel'),'ghost sm')}</div>
     ${c.status?`<p>${esc(c.status)}</p>`:''}
     <details data-peer="${esc(id)}"><summary class="hint">${tr('Код устройства','Device code')}</summary><code>${esc(id)}</code></details>
     ${!known && c.delivery!=='delivered'?`<div>${btn('friend-retry',tr('Повторить отправку','Retry'))}</div>`:''}
     ${known?`    <div class="atl-line">
-      ${c.room?btn('friend-join',tr('Принять приглашение','Accept invite'),'primary sm'):''}
       ${host?btn('friend-invite',c.invited?tr('Отозвать приглашение','Withdraw invite'):tr('Пригласить в комнату','Invite to room')):''}
       ${btn('friend-share',c.share?tr('Управление ATL Sync','Manage ATL Sync'):tr('Поделиться сборкой','Share instance'))}
       ${c.share?`<span class="hint">↑ ${esc(getItem(c.share)?.name||'—')}</span>`:''}
@@ -169,10 +174,14 @@ function drawFriends(){
     </div>
     <div class="atl-my-code"><div><small>${tr('Твой код','Your code')}</small><code title="${esc(d.code)}">${esc(d.code)}</code></div>
       <button class="btn sm" data-act="copy-text" data-text="${esc(d.code)}">${ic('copy',14)} ${tr('Скопировать','Copy')}</button></div>
+    <button class="btn sm atl-find-profile" data-act="profile-find">${ic('search',15)} ${tr('Найти профиль по коду','Find profile by code')}</button>
     ${d.connected===false?`<p class="hint">${tr('Подключаемся к сети ATL Friends…','Connecting to ATL Friends…')}</p>`:''}
+    ${friends.filter(([,c])=>c.room&&c.room!==S.joinedRoom).map(([id,c])=>`<div class="atl-request atl-stack">
+      <b>${esc(c.alias||c.name||id.slice(0,12))} · ${tr('Приглашение в комнату','Room invitation')}</b>
+      ${atlButton('friend-join',tr('Принять приглашение','Accept invitation'),`data-id="${esc(id)}"`,'primary sm')}</div>`).join('')}
     ${d.requests.length?`<h3>${tr('Входящие заявки','Friend requests')} · ${d.requests.length}</h3>
       <p class="hint">${tr('Сверь код устройства с другом перед принятием.','Verify the device code with your friend before accepting.')}</p>`:''}
-    ${d.requests.map(id=>`<div class="atl-request atl-stack"><code>${esc(id)}</code><div class="atl-line">${atlButton('friend-add',tr('Принять','Accept'),`data-id="${esc(id)}"`,'sm primary')}${atlButton('friend-dismiss',tr('Отклонить','Decline'),`data-id="${esc(id)}"`,'sm')}</div></div>`).join('')}
+    ${d.requests.map(id=>`<div class="atl-request atl-stack"><code>${esc(id)}</code><div class="atl-line">${atlButton('friend-add',tr('Принять','Accept'),`data-id="${esc(id)}"`,'sm primary')}${atlButton('friend-dismiss',tr('Отклонить','Decline'),`data-id="${esc(id)}"`,'sm')}${atlButton('friend-profile',tr('Профиль','Profile'),`data-id="${esc(id)}"`,'sm ghost')}</div></div>`).join('')}
     ${friends.map(([id,c])=>friendRow(id,c,d.host)).join('')}
     ${pending.length?`<h3>${tr('Отправленные заявки','Sent requests')} · ${pending.length}</h3>`:''}
     ${pending.map(([id,c])=>friendRow(id,c,d.host)).join('')}
@@ -190,7 +199,7 @@ async function friendsUpdate(params={}){
   if(params.op)friendsWriting=true;
   try { d=await api('friends',params); }
   finally { if(params.op)friendsWriting=false; }
-  if(seq!==friendsSeq)return;
+  if(seq!==friendsSeq)return d;
   const changed=JSON.stringify(friendsData)!==JSON.stringify(d);
   friendsData=d;
   if(changed||params.op||$('#atl-friends .spin'))drawFriends();
@@ -201,6 +210,7 @@ async function friendsUpdate(params={}){
     if(c.room)notify(id+c.room,tr('Приглашение в комнату от ','Room invitation from ')+(c.alias||c.name||id.slice(0,8)));
     if(c.pack&&!c.installed)notify(id+c.pack.revision,tr('ATL Sync · Доступна сборка ','ATL Sync · Instance available ')+c.pack.name);
   }
+  return d;
 }
 function friendsPage(v){
   v.innerHTML=`<div class="page"><div class="page-head"><h1>ATL Friends</h1>${atlButton('nav',tr('К комнатам','Rooms'),'data-to="network"')}</div><div class="atl-stack" id="atl-friends"><span class="spin"></span></div></div>`;
@@ -223,25 +233,118 @@ atlActions['friends-reset']=async()=>{
 atlActions['friend-add']=async el=>{
   const id=el.dataset.id||await askText({title:'ATL Friends',maxLength:100,label:tr('Код друга','Friend code')});
   if(!id)return;
-  const alias=await askText({title:'ATL Friends',label:tr('Как подписать друга?','Local nickname'),maxLength:40,value:id.trim().slice(0,10),ok:el.dataset.id?tr('Принять','Accept'):tr('Отправить заявку','Send request')});
+  const alias=await askText({title:'ATL Friends',label:tr('Как подписать друга?','Local nickname'),maxLength:40,value:id.trim().slice(0,10),ok:friendsData?.requests?.includes(id)?tr('Принять','Accept'):tr('Отправить заявку','Send request')});
   if(alias)await friendsUpdate({op:'add',id,alias});
 };
-for(const op of ['remove','dismiss','invite'])atlActions['friend-'+op]=async el=>{
+for(const op of ['remove','dismiss'])atlActions['friend-'+op]=async el=>{
   if(op==='remove'&&!await confirmBox({title:'ATL Friends',text:tr('Удалить контакт и закрыть ему доступ к статусу и сборке?','Remove this contact and revoke access to your status and shared pack?')}))return;
   await friendsUpdate({op,id:el.dataset.id});
 };
+atlActions['friend-invite']=async el=>{
+  const id=el.dataset.id;
+  el.disabled=true;
+  try {
+    const d=await friendsUpdate({op:'invite',id});
+    if(!d?.host){toast(tr('Сначала открой комнату','Open a room first'),'error');return}
+    const sent=d.contacts[id]?.invited;
+    toast(sent?tr('Приглашение отправлено','Invitation sent'):tr('Приглашение отозвано','Invitation withdrawn'),'ok');
+  } finally {el.disabled=false}
+};
 atlActions['friend-join']=async el=>{
-  const code=friendsData.contacts[el.dataset.id]?.room;
-  if(!code||!await confirmBox({title:'ATL Friends',text:tr('Подключиться к комнате друга? Текущая комната будет закрыта.','Join this room? Your current room will close.')}))return;
-  toast(tr('Подключаюсь…','Connecting…'));await api('room.join',{code});go('network');
+  const id=el.dataset.id, code=friendsData?.contacts?.[id]?.room;
+  if(!code||S.joiningRoom)return;
+  if(!await confirmBox({title:'ATL Friends',text:tr('Подключиться к комнате друга? Текущая комната будет закрыта.','Join this room? Your current room will close.'),ok:tr('Подключиться','Join')}))return;
+  if(friendsData?.contacts?.[id]?.room!==code){toast(tr('Приглашение уже недействительно','Invitation expired'),'error');return}
+  S.joiningRoom=true;
+  el.disabled=true;
+  try {
+    toast(tr('Подключаюсь…','Connecting…'));
+    if(route().name!=='network')go('network');
+    await netRun(()=>api('room.join',{code}));
+  } finally {el.disabled=false; S.joiningRoom=false}
+};
+function showPeerProfile(id,c,friend) {
+  const name=c.name||c.alias||id.slice(0,12);
+  const frame=Object.hasOwn(frames,c.frame)?frames[c.frame]:frames.violet;
+  const live=friend?c.online:true;
+  const data=`data-id="${esc(id)}"`;
+  const details=friend&&c.details;
+  const pending=friendsData?.contacts?.[id]&&!friend;
+  const extra=friend&&c.alias&&c.alias!==name?`<span class="hint">${tr('В списке друзей','Saved as')} · ${esc(c.alias)}</span>`:'';
+  modal({title:friend?tr('Профиль друга','Friend profile'):tr('Профиль игрока','Player profile'),
+    body:`<div class="atl-stack">
+      <div class="atl-banner atl-peer-banner" style="--frame:${frame}">
+        <div class="atl-person"><span class="atl-monogram">${esc(Array.from(name)[0].toUpperCase())}</span>
+          <div><h1>${esc(name)}</h1><p>${esc(c.status||'')}</p></div></div>
+      </div>
+      <div class="atl-between"><div class="atl-line"><i class="atl-light ${live?'on':''}"></i><b>${live?tr('В сети','Online'):tr('Не в сети','Offline')}</b></div>${extra}</div>
+      ${!live?`<p class="hint">${tr('Когда друг откроет ATL Friends, здесь появятся его данные.','Profile details will appear when your friend comes online.')}</p>`:''}
+      ${friend&&c.playing?`<div class="atl-between"><span class="hint">${tr('Сейчас играет','Now playing')}</span><b>${esc(c.playing)}</b></div>`:''}
+      ${details?`<div class="atl-metrics"><div><b>${esc(fmtDur(details.seconds))}</b><span>${tr('В игре','Playtime')}</span></div><div><b>${esc(details.sessions)}</b><span>${tr('Сессии','Sessions')}</span></div></div>
+        ${details.favorite?`<div class="atl-between"><span class="hint">${tr('Любимая сборка','Favorite instance')}</span><b>${esc(details.favorite)}</b></div>`:''}`:''}
+      ${friend&&c.pack?`<div class="atl-between atl-sync"><b>${esc(c.pack.name)}</b>${atlButton('sync-review',tr('Посмотреть сборку','View instance'),data,'sm')}</div>`:''}
+      <details class="atl-profile-code"><summary class="hint">${tr('Код устройства','Device code')}</summary><code>${esc(id)}</code></details></div>`,
+    foot:friend?atlButton('friend-share',c.share?tr('Управление ATL Sync','Manage ATL Sync'):tr('Поделиться сборкой','Share instance'),data,'primary'):
+      pending?tr('Заявка отправлена','Request sent'):atlButton('friend-add',friendsData?.requests?.includes(id)?tr('Принять заявку','Accept request'):tr('Добавить друга','Add friend'),data,'primary')});
+}
+async function viewProfile(code) {
+  const id=code.trim().toLowerCase();
+  if(id===friendsData?.code){closeModal();go('profile');return}
+  const c=friendsData?.contacts?.[id];
+  if(c?.confirmed||c?.online){showPeerProfile(id,c,true);return}
+  const m=modal({title:tr('Профиль игрока','Player profile'),body:`<div class="atl-line"><span class="spin"></span>${tr('Загружаем профиль…','Loading profile…')}</div>`});
+  try {
+    const p=await api('friends.profile',{id});
+    if(m.isConnected)showPeerProfile(p.id,p,false);
+  } catch(e) {
+    if(!m.isConnected)return;
+    const errors={
+      PROFILE_CODE:tr('Скопируй код ATL Friends целиком.','Copy the entire ATL Friends code.'),
+      PROFILE_DISABLED:tr('Сначала включи ATL Friends.','Enable ATL Friends first.'),
+      PROFILE_PRIVATE:tr('Профиль закрыт или недоступен.','This profile is private or unavailable.'),
+      PROFILE_OFFLINE:tr('Нет ответа. Возможно, игрок не в сети или ему нужно обновить лаунчер.','No response. The player may be offline or using an older launcher.')
+    };
+    $('.modal-body',m).textContent=errors[e.message]||e.message;
+  }
+}
+atlActions['friend-profile']=el=>viewProfile(el.dataset.id);
+atlActions['profile-find']=async()=>{
+  const code=await askText({title:tr('Найти профиль','Find a profile'),label:tr('Код ATL Friends','ATL Friends code'),maxLength:100,ok:tr('Открыть','Open')});
+  if(code)await viewProfile(code);
 };
 atlActions['friend-share']=el=>{
-  const id=el.dataset.id;
-  modal({title:'ATL Sync',body:`<label class="fld"><span>${tr('Сборка для друга','Instance to share')}</span><select id="share-key">${packSelect(c.share)}</select></label>
-    <p class="hint">${tr('Пока доступ открыт, друг видит название, версии игры и загрузчика, имена и хеши активных модов. Список обновляется автоматически. Выбери «Не выбрана», чтобы закрыть доступ.','Shares the name, game and loader versions, and active mod names and hashes. Changes are shared automatically. Choose None to stop.')}</p>`,
-    foot:atlButton('share-save',tr('Сохранить','Save'),`data-id="${esc(id)}"`,'primary')});
+  const id=el.dataset.id,c=friendsData?.contacts?.[id];
+  if(!c||(!c.confirmed&&!c.online)){toast(tr('Друг недоступен','Friend unavailable'),'error');return}
+  const target=c.alias||c.name||id.slice(0,12);
+  const key=c.share||'';
+  const empty=!locals().length;
+  modal({title:'ATL Sync · '+target,body:`<label class="fld"><span>${tr('Сборка для друга','Instance to share')}</span><select id="share-key">${packSelect(key)}</select></label>
+    <p class="hint">${empty?tr('Сначала создай или скачай сборку в библиотеке.','Create or download an instance first.'):tr('Друг сможет установить отдельную копию с активными модами из каталогов. Миры и настройки останутся у тебя. Список модов обновляется, пока открыт доступ.','Your friend can install a separate copy with enabled catalog mods. Worlds and settings stay private. The mod list updates while sharing is on.')}</p>
+    <p class="err-text" role="alert" id="share-error"></p>`,
+    foot:atlButton('modal-close',tr('Отмена','Cancel'))+atlButton('share-save',tr('Поделиться','Share'),`data-id="${esc(id)}"`,'primary'),
+    onMount:m=>{
+      const select=$('#share-key',m),button=$('[data-act="share-save"]',m);
+      select.onchange=()=>{
+        button.disabled=select.value===key;
+        button.textContent=select.value?tr('Поделиться','Share'):tr('Закрыть доступ','Stop sharing');
+        if(!select.value&&!key)button.textContent=tr('Поделиться','Share');
+      };
+      select.onchange();
+    }});
 };
-atlActions['share-save']=async el=>{const key=$('#share-key').value;closeModal();await friendsUpdate({op:'share',id:el.dataset.id,key})};
+atlActions['share-save']=async el=>{
+  const select=$('#share-key'), key=select.value, id=el.dataset.id, err=$('#share-error');
+  el.disabled=select.disabled=true;
+  err.textContent='';
+  try {
+    const d=await friendsUpdate({op:'share',id,key});
+    const c=d?.contacts?.[id];
+    if(!c||c.share_error||(c.share||'')!==key)throw new Error(tr('Не удалось изменить доступ. Проверь сборку и попробуй снова.','Could not update sharing. Check your instance and try again.'));
+    if(el.isConnected)closeModal();
+    toast(key?tr('Доступ к сборке открыт','Instance shared'):tr('Доступ к сборке закрыт','Sharing stopped'),'ok');
+  }catch(e){if(el.isConnected)err.textContent=e.message;else toast(e.message,'error')}
+  finally{el.disabled=select.disabled=false}
+};
 atlActions['sync-review']=el=>{
   const id=el.dataset.id,pack=friendsData.contacts[id].pack;
   modal({title:'ATL Sync · '+pack.name,body:`<p>Minecraft ${esc(pack.mc)} · ${esc(pack.loader.type)} ${esc(pack.loader.version)}</p>

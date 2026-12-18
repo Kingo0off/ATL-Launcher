@@ -640,7 +640,7 @@ async function tabOverview(it, el) {
   el.innerHTML = `
     ${!curAccount() ? `${tr("<div class=\"note\">Чтобы играть, <a href=\"#\" data-act=\"acct-menu\">добавь аккаунт</a> Microsoft или Ely.by.</div>","<div class=\"note\">To play, <a href=\"#\" data-act=\"acct-menu\">add a Microsoft or Ely.by account</a>.</div>")}` : ''}
     ${it.kind === 'local' && vanilla && m.mods.length ? tr("<div class=\"note warn\">В сборке есть моды, но загрузчик не выбран — они не заработают. Выбери Fabric, Quilt, Forge или NeoForge на вкладке «Настройки».</div>","<div class=\"note warn\">The instance contains mods, but the loader is not selected - they will not work. Select Fabric, Quilt, Forge or NeoForge from the Settings tab.</div>") : ''}${tr("\n    <div class=\"stats\">\n      <div class=\"stat\"><span>Последний запуск</span><b>","\n    <div class=\"stats\">\n      <div class=\"stat\"><span>Last run</span><b>")}${esc(fmtAgo(it.last_played))}${tr("</b></div>\n      <div class=\"stat\"><span>Время в игре</span><b>","</b></div>\n      <div class=\"stat\"><span>Time in game</span><b>")}${esc(fmtDur(it.playtime_s))}${tr("</b></div>\n      <div class=\"stat\"><span>Моды</span><b>","</b></div>\n      <div class=\"stat\"><span>Mods</span><b>")}${m.mods.length ? `${on}${tr(" из "," of ")}${m.mods.length}` : tr("нет","No")}${tr("</b></div>\n      <div class=\"stat\"><span>Миры</span><b>","</b></div>\n      <div class=\"stat\"><span>Worlds</span><b>")}${w.worlds.length || tr("нет","No")}${tr("</b></div></div>\n    <div class=\"cols\"><section class=\"panel\"><h2 class=\"sec\">Сведения</h2><dl class=\"kv\">\n        <dt>Minecraft</dt><dd>","</b></div></div>\n    <div class=\"cols\"><section class=\"panel\"><h2 class=\"sec\">Details</h2><dl class=\"kv\">\n        <dt>Minecraft</dt><dd>")}${esc(it.mc_version)}${tr("</dd><span></span>\n        <dt>Загрузчик</dt><dd>","</dd><span></span>\n        <dt>Loader</dt><dd>")}${esc(it.loader_label)}${tr("</dd><span></span>\n        <dt>Память</dt><dd>","</dd><span></span>\n        <dt>Memory</dt><dd>")}${esc(ram)}</dd><span></span>
-        ${it.java_args ? `${tr("<dt>Аргументы JVM</dt><dd>","<dt>JVM Arguments</dt><dd>")}${esc(it.java_args)}</dd><span></span>` : ''}${tr("\n        <dt>Папка игры</dt><dd>Миры, моды, настройки</dd><button class=\"btn sm\" data-act=\"inst-folder\" data-key=\"","\n        <dt>Game folder</dt><dd>Worlds, mods, settings</dd><button class=\"btn sm\" data-act=\"inst-folder\" data-key=\"")}${esc(it.key)}${tr("\">Открыть</button></dl></section>\n      <section class=\"panel\"><h2 class=\"sec\">Действия</h2><div class=\"action-list\">\n        ","\">Open</button></dl></section>\n      <section class=\"panel\"><h2 class=\"sec\">Actions</h2><div class=\"action-list\">\n        ")}${it.kind === 'local' ? `<button class="btn" data-act="inst-export" data-key="${esc(it.key)}">${ic('upload')}${tr(" Экспорт в .zip</button>\n          <button class=\"btn\" data-act=\"inst-dup\" data-key=\""," Export to .zip</button>\n          <button class=\"btn\" data-act=\"inst-dup\" data-key=\"")}${esc(it.key)}">${ic('copy')}${tr(" Сделать копию</button>"," Make a copy</button>")}` : `<button class="btn" data-act="inst-folder" data-key="${esc(it.key)}">${ic('folder')}${tr(" Открыть папку</button>"," Open folder</button>")}`}
+        ${it.java_args ? `${tr("<dt>Аргументы JVM</dt><dd>","<dt>JVM Arguments</dt><dd>")}${esc(it.java_args)}</dd><span></span>` : ''}${tr("\n        <dt>Папка игры</dt><dd>Миры, моды, настройки</dd><button class=\"btn sm\" data-act=\"inst-folder\" data-key=\"","\n        <dt>Game folder</dt><dd>Worlds, mods, settings</dd><button class=\"btn sm\" data-act=\"inst-folder\" data-key=\"")}${esc(it.key)}${tr("\">Открыть</button></dl></section>\n      <section class=\"panel\"><h2 class=\"sec\">Действия</h2><div class=\"action-list\">\n        ","\">Open</button></dl></section>\n      <section class=\"panel\"><h2 class=\"sec\">Actions</h2><div class=\"action-list\">\n        ")}${it.kind === 'local' ? `<button class="btn" data-act="inst-export" data-key="${esc(it.key)}">${ic('upload')}${tr(" Экспорт сборки</button>\n          <button class=\"btn\" data-act=\"inst-dup\" data-key=\""," Export instance</button>\n          <button class=\"btn\" data-act=\"inst-dup\" data-key=\"")}${esc(it.key)}">${ic('copy')}${tr(" Сделать копию</button>"," Make a copy</button>")}` : `<button class="btn" data-act="inst-folder" data-key="${esc(it.key)}">${ic('folder')}${tr(" Открыть папку</button>"," Open folder</button>")}`}
         <button class="btn" data-act="tab" data-tab="log">${ic('terminal')}${tr(" Журнал игры</button></div></section></div>"," Game console</button></div></section></div>")}`;
 }
 
@@ -2052,9 +2052,12 @@ function networkHTML() {
 }
 async function loadNetwork(st) {
   const box = $('#net-box'); if (!box) return;
+  const seq=S.netSeq=(S.netSeq||0)+1;
   let d;
   try { d = st || await api('room.status'); } catch (e) { box.innerHTML = `<p class="err-text">${esc(e.message)}</p>`; return; }
-  if (!$('#net-box')) return;
+  if (!box.isConnected || seq!==S.netSeq) return;
+  const joined = d.mode==='guest'&&d.status!=='lost'?d.code:'';
+  if(S.joinedRoom!==joined){S.joinedRoom=joined;drawFriends()}
   // Страница обновляется само, но только если что-то изменилось и пока ты не печатаешь.
   const sig = JSON.stringify([d.mode, d.status, d.peers, d.world_port, d.refused, d.error, d.listen_port, d.manual_port]);
   const typing = document.activeElement && ['net-port', 'net-code'].includes(document.activeElement.id);
@@ -2076,7 +2079,12 @@ async function loadNetwork(st) {
   if (d.mode) S.netTimer = setTimeout(() => { if (route().name === 'network') loadNetwork(); }, 2500);
 }
 async function netRun(fn) {
-  try { await loadNetwork(await fn()); } catch (e) { toast(e.message, 'error'); S.netSig = ''; loadNetwork(); }
+  clearTimeout(S.netTimer);
+  try {
+    const room=await fn();
+    await loadNetwork(room);
+  } catch (e) { toast(e.message, 'error'); S.netSig = ''; await loadNetwork(); }
+  if(friendsData?.enabled)await friendsUpdate();
 }
 
 /* ====================== аккаунты ====================== */
@@ -2171,18 +2179,45 @@ function msLogin(codeMode = false) {
 /* ====================== экспорт ====================== */
 function openExport(key) {
   modal({
-    title: tr("Экспорт в .zip","Export to .zip"),
-    body: `${tr("<p class=\"hint\" style=\"margin-bottom:12px\">Архив можно отправить другу — он импортирует его в своём лаунчере.</p><label class=\"chk\" style=\"margin:0\"><input type=\"checkbox\" id=\"ex-w\"> Включить миры (архив станет больше)</label><p class=\"err-text\" id=\"m-err\"></p>","<p class=\"hint\" style=\"margin-bottom:12px\">You can send the archive to a friend - he will import it in his launcher.</p><label class=\"chk\" style=\"margin:0\"><input type=\"checkbox\" id=\"ex-w\"> Include worlds (the archive will become larger)</label><p class=\"err-text\" id=\"m-err\"></p>")}`,
-    foot: tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"ex-go\">Экспортировать</button>","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"ex-go\">Export</button>"),
-    onMount: m => {
-      $('#ex-go', m).onclick = async () => {
-        const b = $('#ex-go', m); b.disabled = true; b.innerHTML = tr("<span class=\"spin\"></span> Упаковываю…","<span class=\"spin\"></span> Packing...");
-        try {
-          const r = await api('instances.export', { key, include_worlds: $('#ex-w', m).checked });
-          closeModal(); toast(`${tr("Экспортировано: ","Exported: ")}${r.path}`, 'ok'); api('app.open', { what: 'exports' }).catch(() => { });
-        } catch (e) { $('#m-err', m).textContent = e.message; b.disabled = false; b.textContent = tr("Экспортировать","Export"); }
+    title:tr('Экспорт сборки','Export instance'),
+    body:`<div class="atl-stack">
+      <div class="seg" id="ex-format"><button class="on" data-format="mrpack" aria-pressed="true">Modrinth · .mrpack</button><button data-format="zip" aria-pressed="false">ATL · .zip</button></div>
+      <div id="ex-mr">
+        <p>${tr('Активные моды, ресурспаки, шейдеры и версии игры и загрузчика. Миры и аккаунты не включаются.','Enabled mods, resource packs, shaders and game and loader versions. Worlds and accounts are excluded.')}</p>
+        <label class="chk" style="margin:15px 0"><input type="checkbox" id="ex-links" checked> ${tr('Искать ссылки на файлы по хешам в Modrinth','Look up download links by file hash on Modrinth')}</label>
+        <label class="chk" style="margin:12px 0"><input type="checkbox" id="ex-config"> ${tr('Включить настройки модов и скрипты','Include mod settings and scripts')}</label>
+        <p class="hint">${tr('Файлы без ссылки попадут в архив целиком. Перед публикацией проверь настройки на личные данные и права на распространение файлов.','Files without a download link are bundled. Before publishing, check for private settings and make sure you can redistribute the files.')}</p>
+      </div>
+      <div id="ex-zip" hidden><label class="chk" style="margin:0"><input type="checkbox" id="ex-w"> ${tr('Включить миры в ZIP','Include worlds in ZIP')}</label></div>
+      <div class="err-text" role="alert" id="m-err"></div></div>`,
+    foot:atlButton('modal-close',tr('Отмена','Cancel'))+`<button class="btn primary" id="ex-go">${tr('Экспортировать','Export')}</button>`,
+    onMount:m=>{
+      const b=$('#ex-go',m),error=$('#m-err',m);
+      let format='mrpack';
+      const options=$$('[data-format]',m);
+      for(const button of options)button.onclick=()=>{
+        format=button.dataset.format;
+        for(const x of options){x.classList.toggle('on',x===button);x.setAttribute('aria-pressed',String(x===button))}
+        $('#ex-zip',m).hidden=format!=='zip';
+        $('#ex-mr',m).hidden=format!=='mrpack';
+        error.textContent='';
       };
-    },
+      b.onclick=async()=>{
+        for(const x of [...options,b,...$$('input',m)])x.disabled=true;
+        error.textContent='';
+        b.innerHTML=tr('<span class="spin"></span> Упаковываю…','<span class="spin"></span> Packing…');
+        try {
+          const r=await api('instances.export',{key,format,include_worlds:format==='zip'&&$('#ex-w',m).checked,include_config:$('#ex-config',m).checked,links:$('#ex-links',m).checked});
+          if(m.isConnected)closeModal();
+          toast(tr('Экспортировано · ','Exported · ')+r.path,'ok');
+          api('app.open',{what:'exports'}).catch(()=>{});
+        } catch(e) {
+          error.textContent=e.message;
+          for(const x of [...options,b,...$$('input',m)])x.disabled=false;
+          b.textContent=tr('Экспортировать','Export');
+        }
+      };
+    }
   });
 }
 
@@ -2216,7 +2251,7 @@ const A = {
   'copy-text': async el => { try { await navigator.clipboard.writeText(el.dataset.text); toast(tr("Скопировано","Copied"), 'ok'); } catch (e) { toast(tr("Не удалось скопировать — выдели текст вручную","Failed to copy - select text manually"), 'error'); } },
   'inst-menu': el => {
     const k = esc(el.dataset.key);
-    popAt(el, `<button class="item" data-act="inst-export" data-key="${k}">${ic('upload', 16)}${tr(" Экспорт в .zip</button>\n      <button class=\"item\" data-act=\"inst-dup\" data-key=\""," Export to .zip</button>\n      <button class=\"item\" data-act=\"inst-dup\" data-key=\"")}${k}">${ic('copy', 16)}${tr(" Сделать копию</button><hr><button class=\"item danger\" data-act=\"inst-delete\" data-key=\""," Make a copy</button><hr><button class=\"item danger\" data-act=\"inst-delete\" data-key=\"")}${k}">${ic('trash', 16)}${tr(" Удалить сборку</button>"," Delete instance</button>")}`, { right: true });
+    popAt(el, `<button class="item" data-act="inst-export" data-key="${k}">${ic('upload', 16)}${tr(" Экспорт сборки</button>\n      <button class=\"item\" data-act=\"inst-dup\" data-key=\""," Export instance</button>\n      <button class=\"item\" data-act=\"inst-dup\" data-key=\"")}${k}">${ic('copy', 16)}${tr(" Сделать копию</button><hr><button class=\"item danger\" data-act=\"inst-delete\" data-key=\""," Make a copy</button><hr><button class=\"item danger\" data-act=\"inst-delete\" data-key=\"")}${k}">${ic('trash', 16)}${tr(" Удалить сборку</button>"," Delete instance</button>")}`, { right: true });
   },
   'inst-export': el => { closePop(); openExport(el.dataset.key); },
   'inst-dup': async el => {

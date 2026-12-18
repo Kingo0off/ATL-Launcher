@@ -1306,3 +1306,18 @@ button.toast { color:var(--text); text-align:left; pointer-events:auto; cursor:p
   .tabs .tab { padding-inline:10px; }
 }
 @media(max-width:835px) { .atl-net-grid { grid-template-columns:minmax(0,1fr); } }
+
+/* Friend profiles and sharing. */
+.atl-peer-link { font:inherit; text-align:left; color:inherit; border:0; background:none; padding:2px; border-radius:12px; cursor:pointer; }
+.atl-peer-link:is(:hover,:focus-visible) b { color:var(--accent-2); text-decoration:underline; text-underline-offset:3px; }
+.atl-peer-link .hint { display:block; line-height:1.35; }
+.atl-find-profile { width:100%; }
+.atl-visibility { display:grid; gap:12px; border-top:1px solid var(--line-soft); padding-top:16px; }
+.atl-visibility .chk { color:var(--text); margin:0; align-items:flex-start; line-height:1.45; }
+.atl-visibility .chk input { flex:none; margin:2px 0 0; }
+.atl-peer-banner { min-height:158px; padding:22px; border-radius:16px; }
+.atl-peer-banner .atl-person { width:100%; }
+.atl-peer-banner h1 { line-height:1.15; }
+.atl-monogram { width:66px; height:66px; display:grid; place-items:center; font-size:30px; font-weight:800; border-radius:18px; color:var(--frame); background:#171926; outline:3px solid var(--frame); outline-offset:3px; }
+.atl-profile-code code { display:block; margin-top:10px; overflow-wrap:anywhere; color:var(--accent-2); user-select:all; }
+#share-error:empty { display:none; }
