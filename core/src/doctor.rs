@@ -553,10 +553,7 @@ impl Api {
         }
         let key = pstr(p, "key")?.to_owned();
         let r = self.local_ref(&key)?;
-        let acc = self
-            .current_account()
-            .filter(|a| a["type"] == "ms")
-            .ok_or("Microsoft sign-in required")?;
+        let acc = self.game_account()?;
         let mut spec = self.run_spec(&r, acc)?;
         let run = self.run.clone();
         {

@@ -6,7 +6,7 @@
 
 ATL Launcher is a Minecraft launcher for Windows, with separate instances, mod discovery and tools for playing with friends.
 
-> **Microsoft sign-in:** The ATL Launcher app has been approved for Minecraft API access. Sign in with a Microsoft account that has Minecraft: Java Edition. Ely.by sign-in remains unavailable.
+> **Microsoft sign-in:** The ATL Launcher app has been approved for Minecraft API access. Sign in with a Microsoft account that has Minecraft: Java Edition. Ely.by is a separate sign-in option for compatible servers. It does not grant a Minecraft license or access to Microsoft services.
 
 ### Features
 
@@ -23,8 +23,8 @@ ATL Launcher is a Minecraft launcher for Windows, with separate instances, mod d
 ### Getting started
 
 1. Download [ATL-Launcher.exe](https://github.com/Kingo0off/ATL-Launcher/releases/latest/download/ATL-Launcher.exe) and run it.
-2. Add a Microsoft account using the account button.
-3. Create or import an instance and launch it with your Microsoft account.
+2. Use the account menu to add a Microsoft or Ely.by account.
+3. Create or import an instance and launch it with the selected account.
 
 Windows 10 or 11 and WebView2 are required. The executable is not currently signed, so Windows SmartScreen may show a warning.
 
@@ -38,7 +38,7 @@ Report issues at [GitHub Issues](https://github.com/Kingo0off/ATL-Launcher/issue
 
 ATL Launcher — лаунчер Minecraft для Windows с отдельными сборками, каталогом модов и инструментами для игры с друзьями.
 
-> **Вход через Microsoft:** приложение ATL Launcher одобрено для доступа к API Minecraft. Войди в Microsoft-аккаунт с Minecraft: Java Edition. Вход через Ely.by пока недоступен.
+> **Вход через Microsoft:** приложение ATL Launcher одобрено для доступа к API Minecraft. Войди в Microsoft-аккаунт с Minecraft: Java Edition. Для совместимых серверов доступен отдельный вход через Ely.by. Он не даёт лицензии Minecraft или доступа к сервисам Microsoft.
 
 ### Возможности
 
@@ -55,8 +55,8 @@ ATL Launcher — лаунчер Minecraft для Windows с отдельными
 ### Как начать
 
 1. Скачай [ATL-Launcher.exe](https://github.com/Kingo0off/ATL-Launcher/releases/latest/download/ATL-Launcher.exe) и запусти файл.
-2. Добавь аккаунт Microsoft через кнопку аккаунта.
-3. Создай или импортируй сборку и запускай её с аккаунтом Microsoft.
+2. Добавь аккаунт Microsoft или Ely.by через меню аккаунтов.
+3. Создай или импортируй сборку и запусти её с выбранным аккаунтом.
 
 Нужны Windows 10 или 11 и WebView2. Файл пока не подписан сертификатом, поэтому Windows SmartScreen может показать предупреждение.
 

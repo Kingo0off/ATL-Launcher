@@ -512,11 +512,19 @@ impl Api {
         Ok(json!({"installed": files}))
     }
 
-    fn select_account(&self, uuid: &str) {
-        if let Ok(mut s) = self.settings.lock() {
-            s.insert("last_account".into(), json!(uuid));
-            let _ = settings::save(&self.dir, &s);
-        }
+    fn select_account(&self, uuid: &str) -> Result<(), ApiError> {
+        let mut s = self.settings.lock().map_err(|_| "внутренняя ошибка")?;
+        let mut next = s.clone();
+        next.insert("last_account".into(), json!(uuid));
+        settings::save(&self.dir, &next).map_err(|e| e.to_string())?;
+        *s = next;
+        Ok(())
+    }
+
+    fn game_account(&self) -> Result<Value, ApiError> {
+        self.current_account()
+            .filter(|a| matches!(a["type"].as_str(), Some("ms" | "ely")))
+            .ok_or_else(|| ApiError("Войди в аккаунт Microsoft или Ely.by / Sign in with Microsoft or Ely.by".into()))
     }
 
     fn ms_client_id(&self) -> String {
@@ -609,10 +617,7 @@ impl Api {
     }
 
     fn play(&self, key: &str) -> ApiResult {
-        let account = self.current_account().ok_or("Сначала войди через Microsoft (значок аккаунта внизу слева).")?;
-        if account["type"] != "ms" {
-            return Err("Для запуска войди через Microsoft. Аккаунты Ely.by пока недоступны.".into());
-        }
+        let account = self.game_account()?;
         let r = self.local_ref(key)?;
         let spec = self.run_spec(&r, account)?;
         let task = {
@@ -810,16 +815,21 @@ impl Api {
                 })
             }
             "accounts.select" => {
-                let mut s = self.settings.lock().map_err(|_| "внутренняя ошибка")?;
-                s.insert("last_account".into(), json!(pstr(p, "uuid")?));
-                settings::save(&self.dir, &s).map_err(|e| e.to_string())?;
+                self.select_account(pstr(p, "uuid")?)?;
                 Ok(json!({}))
             }
             "accounts.remove" => {
                 accounts::remove(&self.dir, pstr(p, "uuid")?, popt(p, "type")).map_err(|e| e.to_string())?;
                 Ok(json!({}))
             }
-            "accounts.ely_login" => Err("Вход через Ely.by пока недоступен. Войди через Microsoft.".into()),
+            "accounts.ely_login" => {
+                let acc = crate::auth::ely_login(
+                    &self.endpoints, popt(p, "username"), popt(p, "password"), popt(p, "totp")
+                )?;
+                crate::auth::upsert_account(&self.dir, &acc)?;
+                self.select_account(pstr(&acc, "uuid")?)?;
+                Ok(json!({"type": "ely", "name": acc["name"], "uuid": acc["uuid"]}))
+            }
             "accounts.ms_start" => self.ms_start(popt(p, "mode")),
             "accounts.ms_status" => Ok(self
                 .ms_flow
@@ -1335,10 +1345,10 @@ mod poll_cursor_tests {
 }
 
 #[cfg(test)]
-mod microsoft_launch_tests {
+mod account_launch_tests {
     use super::*;
     #[test]
-    fn launch_requires_microsoft_and_routes_to_instance_validation() {
+    fn launch_requires_a_supported_account_before_instance_validation() {
         let dir = std::env::temp_dir().join(format!("atl-ms-launch-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let api = Api::new(dir.clone());
@@ -1346,12 +1356,14 @@ mod microsoft_launch_tests {
         assert!(no_account.contains("Microsoft"));
         accounts::save(&dir, &[json!({"type":"ely", "uuid":"one", "name":"Test"})]).unwrap();
         let ely = api.call("play", &json!({"key":"local:missing"})).unwrap_err().0;
-        assert!(ely.contains("Microsoft"));
+        assert!(ely.contains("Сборка не найдена"));
+        accounts::save(&dir, &[json!({"type":"unknown", "uuid":"other"})]).unwrap();
+        assert!(api.call("play", &json!({"key":"local:missing"})).unwrap_err().0.contains("Microsoft"));
         accounts::save(&dir, &[json!({"type":"ms", "uuid":"two", "name":"Test"})]).unwrap();
         let missing = api.call("play", &json!({"key":"local:missing"})).unwrap_err().0;
         assert!(missing.contains("Сборка не найдена"));
         assert!(api.run.tasks.lock().unwrap().is_empty());
-        assert!(api.call("accounts.ely_login", &json!({"username":"test","password":"test"})).is_err());
+        assert!(api.call("accounts.ely_login", &json!({"username":"test","password":""})).is_err());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

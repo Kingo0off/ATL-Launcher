@@ -168,3 +168,67 @@ fn skin_library_and_profile() {
     assert!(skins::fetch_texture("https://textures.minecraft.net/../x").is_err());
     assert!(skins::lookup(&ep, "bad nick!").is_err());
 }
+
+#[test]
+fn ely_api_selection_two_factor_and_session_refresh() {
+    use friendlauncher_core::api::Api;
+    let root = tmp("ely_public");
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let mut api = Api::new(root.clone());
+    api.endpoints.ely_auth = format!("http://127.0.0.1:{}", server.server_addr().to_ip().unwrap().port());
+    let worker = std::thread::spawn(move || {
+        for step in 0..6 {
+            let mut r = server.recv_timeout(Duration::from_secs(8)).unwrap().unwrap();
+            let body: Value = serde_json::from_reader(r.as_reader()).unwrap();
+            let profile = json!({"id":"ely123","name":"Alex"});
+            let (path, status, reply) = match step {
+                0 => ("/auth/authenticate", 401, json!({"errorMessage":"Account protected with two factor auth."})),
+                1 => {
+                    assert_eq!(body["username"],"user");
+                    assert_eq!(body["password"]," pw :001234");
+                    ("/auth/authenticate",200,json!({"selectedProfile":profile,"accessToken":"private-token","clientToken":"private-client"}))
+                }
+                2 => ("/auth/validate",401,json!({})),
+                3 => {
+                    assert_eq!(body["accessToken"],"private-token");
+                    assert_eq!(body["clientToken"],"private-client");
+                    ("/auth/refresh",200,json!({"selectedProfile":profile,"accessToken":"new-token","clientToken":"next-client"}))
+                }
+                4 => ("/auth/authenticate",200,json!({"selectedProfile":profile,"accessToken":"replacement","clientToken":"new-client"})),
+                _ => ("/auth/authenticate",200,json!({"selectedProfile":profile})),
+            };
+            assert_eq!(r.url(),path);
+            r.respond(tiny_http::Response::from_data(j(reply)).with_status_code(status)).unwrap();
+        }
+    });
+    let args = json!({"username":" user ","password":" pw ","totp":"001234"});
+    let ms = json!({"uuid":"ms123","name":"Steve","type":"ms","access_token":"original-ms"});
+    accounts::save(&root, &[ms.clone()]).unwrap();
+    assert_eq!(api.call("accounts.ely_login",&json!({"username":"user","password":" pw "})).unwrap_err().0,"ELY_2FA");
+    assert_eq!(accounts::load(&root),vec![ms.clone()]);
+    let result=api.call("accounts.ely_login",&args).unwrap();
+    assert_eq!(result,json!({"name":"Alex","uuid":"ely123","type":"ely"}));
+    let state=api.call("state",&json!({})).unwrap();
+    assert_eq!(state["selected"],"ely123");
+    assert_eq!(state["accounts"][1],result);
+    assert!(!state.to_string().contains("private-"));
+    let records=accounts::load(&root);
+    assert!(!records[1].to_string().contains("pw"));
+    assert!(!records[1].to_string().contains("001234"));
+    let refreshed=auth::ensure_fresh(&root,&api.endpoints,&records[1],"").unwrap();
+    assert_eq!(refreshed["access_token"],"new-token");
+    assert_eq!(refreshed["client_token"],"next-client");
+    assert_eq!(accounts::load(&root)[1],refreshed);
+    api.call("accounts.ely_login",&args).unwrap();
+    assert!(api.call("accounts.ely_login",&args).is_err());
+    let records=accounts::load(&root);
+    assert_eq!(records.len(),2);
+    assert_eq!(records[0],ms);
+    assert_eq!(records[1]["access_token"],"replacement");
+    assert_eq!(Api::new(root.clone()).call("state",&json!({})).unwrap()["selected"],"ely123");
+    api.call("accounts.select",&json!({"uuid":"ms123"})).unwrap();
+    api.call("accounts.remove",&json!({"uuid":"ely123","type":"ely"})).unwrap();
+    assert_eq!(accounts::load(&root),vec![ms]);
+    worker.join().unwrap();
+    std::fs::remove_dir_all(root).unwrap();
+}

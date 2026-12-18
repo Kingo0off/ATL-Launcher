@@ -64,7 +64,7 @@ async function renderProfile(v) {
   const acc=curAccount();
   v.innerHTML=`<div class="page atl-stack"><div class="page-head"><h1>${tr('Мой профиль','My profile')}</h1>${atlButton('nav',tr('Скины','Skins'),'data-to="skins"')}</div><div id="atl-profile" class="atl-stack"><span class="spin"></span></div></div>`;
   const box=$('#atl-profile');
-  if(!acc){box.innerHTML=atlButton('ms-login',tr('Войти через Microsoft','Sign in with Microsoft'));return}
+  if(!acc){box.innerHTML=atlButton('ms-login',tr('Войти через Microsoft','Sign in with Microsoft'))+atlButton('ely-login',tr('Войти через Ely.by','Sign in with Ely.by'));return}
   const {profile:p,stats}=await api('profile');
   if(!box.isConnected)return;
   const fav=getItem(p.favorite);
@@ -147,7 +147,7 @@ function drawFriends(){
     box.innerHTML=`<section class="panel atl-stack">
       <h2 class="sec">ATL Friends</h2>
       <p>${tr('Добавляй друзей по коду устройства без регистрации в ATL. Для связи нужны два открытых лаунчера.','Connect using a device code without an ATL account. Both launchers need to be open.')}</p>
-      <p class="hint">${tr('Подтверждённым друзьям видны ник, статус и название запущенной сборки. При прямом соединении участники могут видеть IP друг друга. Для игры по-прежнему нужен Microsoft.','Approved friends see your name, status and running instance. Direct connections may reveal IP addresses to peers. Playing still requires Microsoft sign-in.')}</p>
+      <p class="hint">${tr('Подтверждённым друзьям видны ник, статус и название запущенной сборки. При прямом соединении участники могут видеть IP друг друга.','Approved friends see your name, status and running instance. Direct connections may reveal IP addresses to peers.')}</p>
       <div class="atl-line">${atlButton('friends-enable',tr('Включить ATL Friends','Enable ATL Friends'),'','primary')}</div></section>`;
     return;
   }
@@ -231,7 +231,7 @@ function doctorAdvice(code){
     gpu:['Игра не создала окно OpenGL. Проверь драйвер видеокарты.','OpenGL failed to initialize. Check your graphics driver.'],
     disk:['Освободи место на диске с игрой.','Free space on the game drive.'],
     net:['Ошибка подключения. Проверь интернет и повтори запуск позже.','Connection failed. Check your network and try again later.'],
-    auth:['Сессия истекла. Войди через Microsoft ещё раз.','Session expired. Sign in with Microsoft again.'],
+    auth:['Сессия истекла. Войди в аккаунт ещё раз.','Session expired. Sign in again.'],
     broken:['Не удалось прочитать JAR. Скачай файл заново.','Unreadable JAR. Download it again.'],
     loader:['Проверь, подходит ли мод загрузчику.','Check whether this mod supports your loader.'],
     missing:['Зависимость не найдена отдельно. Она может быть встроена.','Dependency not found separately. It may be bundled.'],

@@ -1,6 +1,6 @@
 # Privacy Policy / Политика конфиденциальности
 
-**Last updated / Последнее обновление: 14 December 2026**
+**Last updated / Последнее обновление: 18 December 2026**
 
 [English](#english) · [Русский](#русский)
 
@@ -13,7 +13,8 @@ This policy describes how ATL Launcher, an independent Minecraft: Java Edition l
 ### Information used and stored
 
 - **Microsoft sign-in:** when you choose Microsoft sign-in, authentication takes place through Microsoft. The launcher receives and uses the tokens and information needed to authenticate with Xbox and Minecraft services, check entitlement and obtain the Minecraft profile, including the player name and UUID. The launcher does not ask you to enter your Microsoft password into the launcher. Availability of Microsoft sign-in depends on the application's configuration and approval.
-- **Account data:** the launcher stores account type, Minecraft player name, UUID, access token, and, for Microsoft accounts, a refresh token and expiry time in `%APPDATA%\ATL Launcher\accounts.json`. This file is stored locally **without encryption by the launcher**. Older Ely.by account records may remain there until removed. Ely.by sign-in is currently disabled.
+- **Account data:** the launcher stores account type, Minecraft player name, UUID, access token, and, for Microsoft accounts, a refresh token and expiry time in `%APPDATA%\ATL Launcher\accounts.json`. This file is stored locally **without encryption by the launcher**. For Ely.by, this file also contains the client token.
+- **Ely.by sign-in:** if you select Ely.by, the launcher sends your username or email, password and optional two-factor code directly to Ely.by over HTTPS. The launcher does not save the password or code. It contacts Ely.by to validate or refresh your session and uses your player name to request your avatar. The game uses authlib-injector for this provider.
 - **Launcher and game data:** settings, selected account, instance configuration, installed content, game worlds, screenshots, skins and caches are stored on your computer. Game and launcher logs may contain player names, file paths, server addresses and diagnostic details. Logs and screenshots can contain personal information depending on your use.
 - **Network requests:** when you use a service, the provider receives network information such as your IP address and the request details necessary to provide its service. For example, searches and downloads send search terms and project/version information to the selected catalog. Microsoft/Xbox/Minecraft authentication exchanges the relevant authorization data with those services.
 
@@ -54,7 +55,8 @@ This policy may change as the launcher changes; the date above identifies this v
 ### Какие данные используются и хранятся
 
 - **Вход Microsoft:** если пользователь выбирает вход Microsoft, авторизация проходит через Microsoft. Лаунчер получает и использует токены и сведения, необходимые для авторизации в Xbox и Minecraft, проверки права на игру и получения игрового профиля, включая ник и UUID. Лаунчер не просит вводить пароль Microsoft в свой интерфейс. Доступность входа Microsoft зависит от настройки и одобрения приложения.
-- **Аккаунт:** тип аккаунта, ник Minecraft, UUID, токен доступа, а для Microsoft также токен обновления и время окончания действия хранятся в `%APPDATA%\ATL Launcher\accounts.json`. Лаунчер хранит этот файл на компьютере **без собственного шифрования**. Старые записи Ely.by могут оставаться в файле до удаления; новый вход через Ely.by сейчас отключён.
+- **Аккаунт:** тип аккаунта, ник Minecraft, UUID, токен доступа, а для Microsoft также токен обновления и время окончания действия хранятся в `%APPDATA%\ATL Launcher\accounts.json`. Лаунчер хранит этот файл на компьютере **без собственного шифрования**. Для Ely.by в нём также хранится токен клиента.
+- **Вход через Ely.by:** при выборе Ely.by лаунчер отправляет ник или адрес почты, пароль и код двухфакторной защиты (если он указан) напрямую в Ely.by по HTTPS. Лаунчер не сохраняет пароль и код. Для проверки и обновления сессии он обращается к Ely.by, а для загрузки аватара передаёт сервису ник. При запуске игры с этим аккаунтом используется authlib-injector.
 - **Данные лаунчера и игры:** настройки, выбранный аккаунт, конфигурации сборок, установленные материалы, миры, скриншоты, скины и кэш хранятся на компьютере пользователя. В журналах игры и лаунчера могут быть ники, пути к файлам, адреса серверов и сведения об ошибках. В зависимости от использования журналы и скриншоты могут содержать личную информацию.
 - **Сетевые запросы:** при использовании сервиса его поставщик получает сетевые сведения, например IP-адрес, и данные запроса, необходимые для работы сервиса. Так, поисковый запрос и сведения о проекте и версии отправляются в выбранный каталог. При авторизации необходимые данные передаются сервисам Microsoft, Xbox и Minecraft.
 

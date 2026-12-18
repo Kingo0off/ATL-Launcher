@@ -18,13 +18,13 @@ fn ne(e: crate::net::NetError) -> String {
     e.0
 }
 
-pub fn upsert_account(root: &Path, acc: &Value) {
+pub fn upsert_account(root: &Path, acc: &Value) -> Result<(), String> {
     let mut list: Vec<Value> = crate::accounts::load(root)
         .into_iter()
         .filter(|a| !(a["type"] == acc["type"] && a["uuid"] == acc["uuid"]))
         .collect();
     list.push(acc.clone());
-    let _ = crate::accounts::save(root, &list);
+    crate::accounts::save(root, &list).map_err(|e| format!("Не удалось сохранить аккаунт: {e}"))
 }
 
 fn rand_token(bytes: usize) -> String {
@@ -34,17 +34,43 @@ fn rand_token(bytes: usize) -> String {
 
 // ---------- Ely.by ----------
 
-fn ely_error(js: &Value) -> String {
-    js["errorMessage"]
-        .as_str()
-        .or(js["error"].as_str())
-        .or(js["_raw"].as_str())
-        .unwrap_or("неизвестная ошибка")
-        .to_string()
+// Do not return arbitrary authentication response bodies to the UI or logs.
+fn ely_failure(status: u16, js: &Value) -> String {
+    if js["errorMessage"].as_str().is_some_and(|s| s.to_lowercase().contains("two factor")) {
+        return "ELY_2FA".into();
+    }
+    match status {
+        400 | 401 | 403 => "ELY_CREDENTIALS".into(),
+        429 => "ELY_RATE_LIMIT".into(),
+        _ => format!("Ely.by: HTTP {status}"),
+    }
+}
+
+fn ely_account(js: &Value, client_token: &str) -> Result<Value, String> {
+    let prof = &js["selectedProfile"];
+    let name = prof["name"].as_str().unwrap_or("").trim();
+    let uuid = prof["id"].as_str().unwrap_or("");
+    let access = js["accessToken"].as_str().unwrap_or("");
+    let client = js["clientToken"].as_str().unwrap_or(client_token);
+    if name.is_empty() || !crate::util::valid_id(uuid) || access.is_empty() || client.is_empty() {
+        return Err("ELY_RESPONSE".into());
+    }
+    Ok(json!({
+        "type":"ely", "name":name, "uuid":uuid,
+        "access_token":access, "client_token":client
+    }))
 }
 
 /// totp — код двухфакторной аутентификации, если она включена.
 pub fn ely_login(ep: &Endpoints, username: &str, password: &str, totp: &str) -> Result<Value, String> {
+    let username = username.trim();
+    let totp = totp.trim();
+    if username.is_empty() || password.is_empty() {
+        return Err("ELY_REQUIRED".into());
+    }
+    if !totp.is_empty() && (totp.len() != 6 || !totp.bytes().all(|c| c.is_ascii_digit())) {
+        return Err("ELY_CODE".into());
+    }
     let pw = if totp.is_empty() { password.to_string() } else { format!("{}:{}", password, totp) };
     let client_token = format!("{:032x}", rand::random::<u128>());
     let (st, js) = http_json(
@@ -56,22 +82,22 @@ pub fn ely_login(ep: &Endpoints, username: &str, password: &str, totp: &str) -> 
     )
     .map_err(ne)?;
     if st != 200 {
-        return Err(format!("Ely.by: {}", ely_error(&js)));
+        return Err(ely_failure(st, &js));
     }
-    let prof = &js["selectedProfile"];
-    if !prof.is_object() {
-        return Err("Ely.by: у аккаунта нет профиля игрока".into());
-    }
-    Ok(json!({
-        "type": "ely", "name": prof["name"], "uuid": prof["id"],
-        "access_token": js["accessToken"], "client_token": js["clientToken"].as_str().unwrap_or(&client_token)
-    }))
+    ely_account(&js, &client_token)
 }
 
 fn ely_ensure(root: &Path, ep: &Endpoints, acc: &Value) -> Result<Value, String> {
+    let client = acc["client_token"].as_str().unwrap_or("");
+    if acc["access_token"].as_str().unwrap_or("").is_empty() {
+        return Err("Войди в Ely.by заново / Sign in to Ely.by again".into());
+    }
     let (st, _) = http_json(&format!("{}/auth/validate", ep.ely_auth), Some(&json!({"accessToken": acc["access_token"]})), None, &[], None).map_err(ne)?;
     if st == 200 {
         return Ok(acc.clone());
+    }
+    if !matches!(st, 400 | 401 | 403) {
+        return Err(format!("Ely.by: HTTP {st}"));
     }
     let (st, js) = http_json(
         &format!("{}/auth/refresh", ep.ely_auth),
@@ -82,11 +108,13 @@ fn ely_ensure(root: &Path, ep: &Endpoints, acc: &Value) -> Result<Value, String>
     )
     .map_err(ne)?;
     if st != 200 {
-        return Err(format!("Сессия Ely.by истекла, войди заново ({})", ely_error(&js)));
+        return Err(format!("Войди в Ely.by заново / Sign in to Ely.by again (HTTP {st})"));
     }
-    let mut a = acc.clone();
-    a["access_token"] = js["accessToken"].clone();
-    upsert_account(root, &a);
+    let a = ely_account(&js, client).map_err(|_| "Ely.by: invalid session response")?;
+    if a["uuid"] != acc["uuid"] {
+        return Err("Ely.by: profile mismatch".into());
+    }
+    upsert_account(root, &a)?;
     Ok(a)
 }
 
@@ -176,7 +204,7 @@ fn ms_complete(root: &Path, ep: &Endpoints, tok: &Value) -> Result<Value, String
         "type": "ms", "name": prof["name"], "uuid": prof["id"], "access_token": mc_token,
         "refresh_token": tok["refresh_token"].as_str().unwrap_or(""), "expires_at": now() + expires
     });
-    upsert_account(root, &acc);
+    upsert_account(root, &acc)?;
     Ok(acc)
 }
 

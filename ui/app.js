@@ -585,8 +585,8 @@ function gridHTML() {
 }
 function heroHTML() {
   if (!curAccount()) {
-    return `<section class="onboard"><div><h2>${tr("Начни с аккаунта","Get started with an account")}</h2><p>${tr("Войди через Microsoft, чтобы запускать свои сборки.","Sign in with Microsoft to play your instances.")}</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${tr("Войти через Microsoft","Sign in with Microsoft")}</button></div></section>`;
+    return `<section class="onboard"><div><h2>${tr("Начни с аккаунта","Get started with an account")}</h2><p>${tr("Для запуска сборок выбери Microsoft или Ely.by.","Choose Microsoft or Ely.by to launch your instances.")}</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${tr("Войти через Microsoft","Sign in with Microsoft")}</button><button class="btn" data-act="ely-login">${tr('Войти через Ely.by','Sign in with Ely.by')}</button></div></section>`;
   }
   if (S.lib.q) return '';
   const it = [...S.st.instances].filter(i => i.last_played).sort((a, b) => b.last_played - a.last_played)[0];
@@ -638,7 +638,7 @@ async function tabOverview(it, el) {
   const ram = it.kind === 'local' ? (it.ram_mb ? `${it.ram_mb}${tr(" МБ"," MB")}` : `${tr("Общая, ","General, ")}${S.st.settings.ram_mb}${tr(" МБ"," MB")}`) : tr("Общая","General");
   const vanilla = (it.loader?.type || 'vanilla') === 'vanilla';
   el.innerHTML = `
-    ${!curAccount() ? `${tr("<div class=\"note\">Чтобы играть, <a href=\"#\" data-act=\"acct-menu\">добавь аккаунт</a> Microsoft.</div>","<div class=\"note\">To play <a href=\"#\" data-act=\"acct-menu\">add an account</a> Microsoft.</div>")}` : ''}
+    ${!curAccount() ? `${tr("<div class=\"note\">Чтобы играть, <a href=\"#\" data-act=\"acct-menu\">добавь аккаунт</a> Microsoft или Ely.by.</div>","<div class=\"note\">To play, <a href=\"#\" data-act=\"acct-menu\">add a Microsoft or Ely.by account</a>.</div>")}` : ''}
     ${it.kind === 'local' && vanilla && m.mods.length ? tr("<div class=\"note warn\">В сборке есть моды, но загрузчик не выбран — они не заработают. Выбери Fabric, Quilt, Forge или NeoForge на вкладке «Настройки».</div>","<div class=\"note warn\">The instance contains mods, but the loader is not selected - they will not work. Select Fabric, Quilt, Forge or NeoForge from the Settings tab.</div>") : ''}${tr("\n    <div class=\"stats\">\n      <div class=\"stat\"><span>Последний запуск</span><b>","\n    <div class=\"stats\">\n      <div class=\"stat\"><span>Last run</span><b>")}${esc(fmtAgo(it.last_played))}${tr("</b></div>\n      <div class=\"stat\"><span>Время в игре</span><b>","</b></div>\n      <div class=\"stat\"><span>Time in game</span><b>")}${esc(fmtDur(it.playtime_s))}${tr("</b></div>\n      <div class=\"stat\"><span>Моды</span><b>","</b></div>\n      <div class=\"stat\"><span>Mods</span><b>")}${m.mods.length ? `${on}${tr(" из "," of ")}${m.mods.length}` : tr("нет","No")}${tr("</b></div>\n      <div class=\"stat\"><span>Миры</span><b>","</b></div>\n      <div class=\"stat\"><span>Worlds</span><b>")}${w.worlds.length || tr("нет","No")}${tr("</b></div></div>\n    <div class=\"cols\"><section class=\"panel\"><h2 class=\"sec\">Сведения</h2><dl class=\"kv\">\n        <dt>Minecraft</dt><dd>","</b></div></div>\n    <div class=\"cols\"><section class=\"panel\"><h2 class=\"sec\">Details</h2><dl class=\"kv\">\n        <dt>Minecraft</dt><dd>")}${esc(it.mc_version)}${tr("</dd><span></span>\n        <dt>Загрузчик</dt><dd>","</dd><span></span>\n        <dt>Loader</dt><dd>")}${esc(it.loader_label)}${tr("</dd><span></span>\n        <dt>Память</dt><dd>","</dd><span></span>\n        <dt>Memory</dt><dd>")}${esc(ram)}</dd><span></span>
         ${it.java_args ? `${tr("<dt>Аргументы JVM</dt><dd>","<dt>JVM Arguments</dt><dd>")}${esc(it.java_args)}</dd><span></span>` : ''}${tr("\n        <dt>Папка игры</dt><dd>Миры, моды, настройки</dd><button class=\"btn sm\" data-act=\"inst-folder\" data-key=\"","\n        <dt>Game folder</dt><dd>Worlds, mods, settings</dd><button class=\"btn sm\" data-act=\"inst-folder\" data-key=\"")}${esc(it.key)}${tr("\">Открыть</button></dl></section>\n      <section class=\"panel\"><h2 class=\"sec\">Действия</h2><div class=\"action-list\">\n        ","\">Open</button></dl></section>\n      <section class=\"panel\"><h2 class=\"sec\">Actions</h2><div class=\"action-list\">\n        ")}${it.kind === 'local' ? `<button class="btn" data-act="inst-export" data-key="${esc(it.key)}">${ic('upload')}${tr(" Экспорт в .zip</button>\n          <button class=\"btn\" data-act=\"inst-dup\" data-key=\""," Export to .zip</button>\n          <button class=\"btn\" data-act=\"inst-dup\" data-key=\"")}${esc(it.key)}">${ic('copy')}${tr(" Сделать копию</button>"," Make a copy</button>")}` : `<button class="btn" data-act="inst-folder" data-key="${esc(it.key)}">${ic('folder')}${tr(" Открыть папку</button>"," Open folder</button>")}`}
         <button class="btn" data-act="tab" data-tab="log">${ic('terminal')}${tr(" Журнал игры</button></div></section></div>"," Game console</button></div></section></div>")}`;
@@ -1490,6 +1490,8 @@ function hydrateSkins(root = document) {
 }
 
 function skinAcc() {
+  const active = S.st.accounts.find(a => a.uuid === S.st.selected) || S.st.accounts[0];
+  if (active?.type === 'ely') return null;
   const ms = S.st.accounts.filter(a => a.type === 'ms');
   return ms.find(a => a.uuid === S.sk?.uuid) || ms.find(a => a.uuid === S.st.selected) || ms[0] || null;
 }
@@ -1522,10 +1524,13 @@ function drawSkins() {
   if (!box || !K) return;
   const accs = S.st.accounts, ms = accs.filter(a => a.type === 'ms'), acc = skinAcc();
   let top;
-  if (!ms.length) {
+  if (!acc) {
     const ely = accs.some(a => a.type === 'ely');
-    top = `${tr("<div class=\"panel noacc\"><h2 class=\"sec\">Нужен аккаунт Microsoft</h2><p>Скин лицензионного аккаунта хранится у Mojang, поэтому его можно менять только после входа через Microsoft.","<div class=\"panel noacc\"><h2 class=\"sec\">Microsoft account required</h2><p>The licensed account skin is stored by Mojang, so it can only be changed after logging in through Microsoft.")}${ely ? tr(" Скин аккаунта Ely.by меняется на сайте ely.by."," The Ely.by account skin changes on the ely.by website.") : ''}</p>
-      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">${ic('plus')}${tr(" Войти через Microsoft</button>"," Login with Microsoft</button>")}${ely ? `<button class="btn" data-act="open-url" data-url="https://ely.by/skins">${ic('link', 15)}${tr(" Скины Ely.by</button>"," Skins Ely.by</button>")}` : ''}</div></div>`;
+    top = ely ? `<div class="panel noacc"><h2 class="sec">Ely.by</h2>
+      <p>${tr('Управляй скином на сайте Ely.by. Чтобы изменить скин или плащ Microsoft, переключи аккаунт в меню слева.','Manage this skin on Ely.by. To edit a Microsoft skin or cape, switch accounts using the menu on the left.')}</p>
+      <button style="margin-top:14px" class="btn" data-act="open-url" data-url="https://ely.by/skins">${ic('link',15)} ${tr('Скины Ely.by','Ely.by skins')}</button></div>` :
+      `<div class="panel noacc"><h2 class="sec">${tr('Войди для управления скином','Sign in to manage your skin')}</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="ms-login">Microsoft</button><button class="btn" data-act="ely-login">Ely.by</button></div></div>`;
   } else {
     const P = K.profile;
     const activeCape=P?.capes?.find(c=>c.active);
@@ -1592,7 +1597,7 @@ async function loadNews(force) {
   if (route().name === 'news') { drawNews(); markNewsSeen(); } else renderRail(route());
 }
 function newsDate(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); if (!m) return ''; return `${+m[3]} ${[tr("января","January"), tr("февраля","February"), tr("марта","March"), tr("апреля","April"), tr("мая","May"), tr("июня","June"), tr("июля","July"), tr("августа","August"), tr("сентября","September"), tr("октября","October"), tr("ноября","November"), tr("декабря","December")][+m[2] - 1]} ${m[1]}`; }
-function newsHTML() { return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Новости</h1><p class=\"sub\">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">","<div class=\"page\"><div class=\"page-head\"><div><h1>News</h1><p class=\"sub\">What's new in ATL Launcher: changes in each version</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">")}${ic('refresh', 15)}${tr(" Обновить</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">"," Update</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">")}${tr("Вход через Microsoft доступен","Microsoft sign-in is available")}</h2><p style="font-size:18px;line-height:1.6">${tr("Mojang одобрили приложение ATL Launcher. Войди через Microsoft, чтобы запускать Minecraft. Твои сохранённые сборки и миры останутся на месте. Вход через Ely.by пока недоступен.","Mojang has approved ATL Launcher. Sign in with Microsoft to play Minecraft. Your saved instances and worlds remain available. Ely.by sign-in is still unavailable.")}</p></article><div id="news-list"></div></div>`; }
+function newsHTML() { return `${tr("<div class=\"page\"><div class=\"page-head\"><div><h1>Новости</h1><p class=\"sub\">Что нового в ATL Launcher: изменения в каждой версии</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">","<div class=\"page\"><div class=\"page-head\"><div><h1>News</h1><p class=\"sub\">What's new in ATL Launcher: changes in each version</p></div><div class=\"head-actions\"><button class=\"btn\" data-act=\"news-reload\">")}${ic('refresh', 15)}${tr(" Обновить</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">"," Update</button></div></div><article class=\"panel\" style=\"border:2px solid var(--accent);padding:24px;margin:20px 0\"><h2 class=\"sec\" style=\"font-size:24px\">")}${tr("Вход через Microsoft доступен","Microsoft sign-in is available")}</h2><p style="font-size:18px;line-height:1.6">${tr("Mojang одобрили приложение ATL Launcher. Войди через Microsoft, чтобы запускать Minecraft. Твои сохранённые сборки и миры останутся на месте.","Mojang has approved ATL Launcher. Sign in with Microsoft to play Minecraft. Your saved instances and worlds remain available.")}</p></article><div id="news-list"></div></div>`; }
 function drawNews() {
   const box = $('#news-list'), N = S.news; if (!box || !N) return;
   if (N.loading && !N.list) { box.innerHTML = tr("<div class=\"empty\"><span class=\"spin\"></span><p style=\"margin-top:12px\">Загружаю новости…</p></div>","<div class=\"empty\"><span class=\"spin\"></span><p style=\"margin-top:12px\">Loading news...</p></div>"); return; }
@@ -2007,29 +2012,57 @@ function acctMenu(anchor) {
       <button class="who" data-act="acct-select" data-uuid="${esc(a.uuid)}"><b>${esc(a.name)}</b><small>${a.type === 'ely' ? 'Ely.by' : 'Microsoft'}</small></button>
       ${sel && a.uuid === sel.uuid ? `<span class="tick">${ic('check', 16)}</span>` : ''}
       <button class="btn ghost sq sm" data-act="acct-remove" data-uuid="${esc(a.uuid)}" data-type="${a.type}${tr("\" title=\"Убрать аккаунт\">","\" title=\"Remove account\">")}${ic('x', 15)}</button></div>`).join('')}
-    ${accs.length ? '<hr>' : ''}<button class="item" data-act="ms-login">${ic('plus', 16)}${tr(" Добавить Microsoft</button>"," Add Microsoft</button>")}`, { up: true });
+    ${accs.length ? '<hr>' : ''}<button class="item" data-act="ms-login">${ic('plus', 16)}${tr(" Добавить Microsoft</button>"," Add Microsoft</button>")}
+    <button class="item" data-act="ely-login">${ic('plus',16)} ${tr('Добавить Ely.by','Add Ely.by')}</button>`, { up: true });
   hydrateAvatars(pop);
 }
 function elyLogin() {
   closePop();
   modal({
-    title: tr("Вход через Ely.by","Login via Ely.by"),
-    body: `${tr("<label class=\"fld\"><span>Ник или e-mail</span><input type=\"text\" id=\"ely-u\" autocomplete=\"username\"></label>\n      <label class=\"fld\"><span>Пароль</span><input type=\"password\" id=\"ely-p\" autocomplete=\"current-password\"></label>\n      <label class=\"fld\"><span>Код двухфакторной защиты</span><input type=\"text\" id=\"ely-t\" inputmode=\"numeric\" placeholder=\"Только если она включена\"></label><p class=\"err-text\" id=\"m-err\"></p>","<label class=\"fld\"><span>Nick or email</span><input type=\"text\" id=\"ely-u\" autocomplete=\"username\"></label>\n      <label class=\"fld\"><span>Password</span><input type=\"password\" id=\"ely-p\" autocomplete=\"current-password\"></label>\n      <label class=\"fld\"><span>Two-factor security code</span><input type=\"text\" id=\"ely-t\" inputmode=\"numeric\" placeholder=\"Only if it's enabled\"></label><p class=\"err-text\" id=\"m-err\"></p>")}`,
-    foot: tr("<button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" id=\"ely-go\">Войти</button>","<button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" id=\"ely-go\">Login</button>"),
+    title: tr('Вход через Ely.by','Sign in with Ely.by'),
+    body: `<p class="hint" style="margin-bottom:16px">${tr('Используй данные Ely.by. Не вводи здесь пароль Microsoft.','Use your Ely.by credentials. Do not enter your Microsoft password here.')}</p>
+      <label class="fld"><span>${tr('Ник или почта Ely.by','Ely.by username or email')}</span><input type="text" id="ely-u" autocomplete="username" spellcheck="false"></label>
+      <label class="fld"><span>${tr('Пароль Ely.by','Ely.by password')}</span><input type="password" id="ely-p" autocomplete="current-password"></label>
+      <label class="fld"><span>${tr('Код двухфакторной защиты','Two-factor code')}</span><input type="text" id="ely-t" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="${tr('Если защита включена','If enabled')}"></label>
+      <p class="err-text" role="alert" id="m-err"></p>
+      <p class="hint">${tr('Сессия сохраняется на этом компьютере. Скины и серверы Ely.by работают отдельно от Microsoft.','Your session is saved on this computer. Ely.by skins and servers are separate from Microsoft.')}</p>`,
+    foot: `<button class="btn" data-act="modal-close">${tr('Отмена','Cancel')}</button><button class="btn primary" id="ely-go">${tr('Войти','Sign in')}</button>`,
     onMount: m => {
-      const run = async () => {
-        const b = $('#ely-go', m), err = $('#m-err', m);
-        err.textContent = ''; b.disabled = true;
+      const user=$('#ely-u',m), password=$('#ely-p',m), code=$('#ely-t',m);
+      const b=$('#ely-go',m), err=$('#m-err',m);
+      const messages={
+        ELY_REQUIRED:tr('Введи ник или почту и пароль.','Enter your username or email and password.'),
+        ELY_CODE:tr('Укажи шесть цифр из приложения.','Enter the six digits from your authenticator.'),
+        ELY_2FA:tr('Введи код из приложения-аутентификатора.','Enter the code from your authenticator app.'),
+        ELY_CREDENTIALS:tr('Проверь ник, пароль и код подтверждения.','Check your username, password and verification code.'),
+        ELY_RATE_LIMIT:tr('Слишком много попыток. Попробуй позже.','Too many attempts. Try again later.'),
+        ELY_RESPONSE:tr('Ely.by не вернул данные профиля. Попробуй позже.','Ely.by did not return a valid profile. Try again later.')
+      };
+      const run=async()=>{
+        if(b.disabled)return;
+        const username=user.value.trim(),totp=code.value.trim();
+        if(!username||!password.value){err.textContent=messages.ELY_REQUIRED;(!username?user:password).focus();return}
+        if(totp&&!/^\d{6}$/.test(totp)){err.textContent=messages.ELY_CODE;code.focus();return}
+        err.textContent=''; b.disabled=true;
+        b.textContent=tr('Входим…','Signing in…');
         try {
-          const d = await api('accounts.ely_login', { username: $('#ely-u', m).value, password: $('#ely-p', m).value, totp: $('#ely-t', m).value });
-          await refresh(); closeModal(); render({ soft: true }); toast(`${tr("Добро пожаловать, ","Welcome, ")}${d.name}!`, 'ok');
-        } catch (e) {
-          err.textContent = e.message + (/two.?factor|2fa/i.test(e.message) ? tr(" Введи код из приложения-аутентификатора в нижнее поле."," Enter the code from the authenticator application in the lower field.") : '');
-          b.disabled = false;
+          const d=await api('accounts.ely_login',{username,password:password.value,totp});
+          password.value=''; code.value='';
+          await refresh();
+          if(m.isConnected)closeModal();
+          S.sk=null;
+          render({soft:true});
+          toast(`${tr('Добро пожаловать, ','Welcome, ')}${d.name}!`,'ok');
+        } catch(e) {
+          code.value='';
+          err.textContent=messages[e.message]||e.message;
+          if(e.message==='ELY_2FA'||totp)code.focus();
+          b.disabled=false;
+          b.textContent=tr('Войти','Sign in');
         }
       };
-      $('#ely-go', m).onclick = run;
-      m.onkeydown = e => { if (e.key === 'Enter') run(); };
+      b.onclick=run;
+      m.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!e.isComposing){e.preventDefault();run()}};
     },
   });
 }
@@ -2054,7 +2087,7 @@ function msLogin(codeMode = false) {
     S.msPoll = setInterval(async () => {
       try {
         const s = await api('accounts.ms_status');
-        if (s.state === 'done') { await refresh(); closeModal(); render({ soft: true }); toast(tr("Аккаунт Microsoft добавлен","Microsoft account added"), 'ok'); }
+        if (s.state === 'done') { await refresh(); closeModal(); S.sk=null; render({ soft: true }); toast(tr("Аккаунт Microsoft добавлен","Microsoft account added"), 'ok'); }
         else if (s.state === 'error') { clearInterval(S.msPoll); S.msPoll = null; const el = $('#ms-state'); if (el) { el.className = 'err-text'; el.textContent = s.error; } }
       } catch (e) { /* повторим */ }
     }, 2000);
@@ -2201,8 +2234,8 @@ const A = {
   'theme-preset': el => { setTheme({ ...fxKeep(), preset: el.dataset.id }); render(); },
   'theme-reset': () => { setTheme(fxKeep()); render(); toast(tr("Цвета сброшены","Colors are reset"), 'ok'); },
   'acct-menu': (el, e) => { e.stopPropagation(); acctMenu($('.acct-btn')); },
-  'acct-select': async el => { await api('accounts.select', { uuid: el.dataset.uuid }); await refresh(); closePop(); render({ soft: true }); },
-  'acct-remove': async el => { await api('accounts.remove', { uuid: el.dataset.uuid, type: el.dataset.type }); await refresh(); closePop(); render({ soft: true }); },
+  'acct-select': async el => { await api('accounts.select', { uuid: el.dataset.uuid }); await refresh(); closePop(); S.sk=null; render({ soft: true }); },
+  'acct-remove': async el => { await api('accounts.remove', { uuid: el.dataset.uuid, type: el.dataset.type }); await refresh(); closePop(); S.sk=null; render({ soft: true }); },
   'ely-login': elyLogin,
   'ms-login': () => msLogin(false),
   'ms-code': () => msLogin(true),
@@ -2273,6 +2306,7 @@ const A = {
   'skin-edit': el => skinEdit(el.dataset.id),
   'skin-apply': el => {
     const s = S.sk.list.find(x => x.id === el.dataset.id), acc = skinAcc();
+    if (!acc && curAccount()?.type==='ely') { toast(tr("Скин меняется на сайте Ely.by","Manage your skin on Ely.by")); return; }
     if (!acc) { toast(tr("Сначала войди через Microsoft","Sign in with Microsoft first"), 'error'); return; }
     if (!s) return;
     return skinRun(() => api('skins.apply', { uuid: acc.uuid, id: s.id }), `${tr("Скин «","Skin \"")}${s.name}${tr("» надет. В игре он обновится при следующем входе","» put on. The game will update the next time you log in")}`);
