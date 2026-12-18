@@ -1,5 +1,5 @@
 //! Списки версий загрузчиков: Fabric, Quilt (meta API), Forge и NeoForge (maven-metadata.xml).
-use crate::net::{get_json, get_text, loader_metadata, Endpoints, NetError};
+use crate::net::{get_json, loader_metadata, Endpoints, NetError};
 
 pub fn xml_versions(xml: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -42,8 +42,35 @@ pub fn neoforge_prefix(mc: &str) -> Option<String> {
 pub fn filter_forge(versions: &[String], mc: &str) -> Vec<String> {
     let pre = format!("{}-", mc);
     let mut found: Vec<String> = versions.iter().filter_map(|v| v.strip_prefix(&pre).map(String::from)).collect();
-    found.reverse();
+    // Maven does not guarantee chronological order. Compare numeric components
+    // (47.4.29 > 47.4.9), including older builds with an extra branch suffix.
+    found.retain(|v| v.as_bytes().first().is_some_and(u8::is_ascii_digit));
+    found.sort_by_cached_key(|v| {
+        let build: Vec<u32> = v.split('-').next().unwrap_or("").split('.')
+            .map(|part| part.parse().unwrap_or(0)).collect();
+        std::cmp::Reverse(build)
+    });
+    found.dedup();
     found
+}
+
+fn forge_catalog(ep: &Endpoints) -> Result<Vec<String>, NetError> {
+    Ok(xml_versions(&loader_metadata(&ep.forge_meta)?))
+}
+
+/// Only replace a pin if the catalog identifies it as a different Minecraft
+/// release. Missing entries, custom builds and network failures are not proof.
+pub(crate) fn forge_replacement(ep: &Endpoints, mc: &str, pinned: &str) -> Option<String> {
+    let catalog = forge_catalog(ep).ok()?;
+    let builds = filter_forge(&catalog, mc);
+    if builds.iter().any(|v| v == pinned) {
+        return None;
+    }
+    let suffix = format!("-{pinned}");
+    if !catalog.iter().any(|entry| entry.ends_with(&suffix)) {
+        return None;
+    }
+    builds.into_iter().next()
 }
 
 pub fn filter_neoforge(versions: &[String], mc: &str) -> Vec<String> {
@@ -93,7 +120,7 @@ pub fn loader_versions(ep: &Endpoints, kind: &str, mc: &str) -> Result<Vec<Strin
             let (pre, stable): (Vec<String>, Vec<String>) = all.into_iter().partition(is_pre);
             Ok(stable.into_iter().chain(pre).collect())
         }
-        "forge" => Ok(filter_forge(&xml_versions(&get_text(&ep.forge_meta)?), mc)),
+        "forge" => Ok(filter_forge(&forge_catalog(ep)?, mc)),
         "neoforge" => {
             // Отдельный источник помогает, если сервер Maven NeoForge недоступен.
             if let Ok(raw) = loader_metadata(&ep.neoforge_prism) {

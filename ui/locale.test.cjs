@@ -262,3 +262,36 @@ for(const mode of ['run','walk','wave','jump','crouch']){
   assert(leg.every(Number.isFinite));
 }
 console.log('Friends escaping, animated covers, activity and articulated motions OK');
+
+// Do not submit a loader belonging to the previous Minecraft release.
+(async()=>{
+  const fields={}, submit={}, requests=[];
+  const field=id=>fields[id]??={};
+  const ctx=vm.createContext({
+    $:field,$$:()=>[],LOADER_NAMES:{forge:'Forge'},esc:String,tr:(ru,en)=>en,
+    setTimeout:()=>0,clearTimeout:()=>{},
+    api:(name,p)=>new Promise(resolve=>requests.push({name,p,resolve}))
+  });
+  vm.runInContext(section('function versionPicker(', '\n/* ====================== создание и импорт'),ctx);
+  const finish=async (req,versions)=>{req.resolve({versions});await new Promise(setImmediate)};
+  ctx.versionPicker({}, {mc:'26.4.1',loader:{type:'forge',version:'68.0.0'}}, submit);
+  assert(submit.disabled);
+  await finish(requests.shift(),['26.4.1','1.20.1','1.21']);
+  await finish(requests.shift(),['68.0.0']);
+  assert.equal(submit.readVersions().loader.version,'68.0.0');
+  const mc=field('#vp-mc');
+  mc.value='1.21';mc.onchange();
+  mc.value='1.20.1';mc.onchange();
+  assert(submit.disabled);
+  assert.throws(()=>submit.readVersions());
+  assert.equal(requests[1].p.mc,'1.20.1');
+  await finish(requests.pop(),['47.4.29','47.4.9']);
+  await finish(requests.pop(),['51.0.0']);
+  assert(!submit.disabled);
+  assert.equal(submit.readVersions().mc_version,'1.20.1');
+  assert.equal(submit.readVersions().loader.version,'47.4.29');
+  const lv=field('#vp-lv');
+  lv.value='47.4.9';lv.onchange();
+  assert.equal(submit.readVersions().loader.version,'47.4.9');
+  console.log('Loader selection, stale responses and manual pin OK');
+})().catch(err=>{console.error(err);process.exitCode=1});

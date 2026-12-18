@@ -192,3 +192,26 @@ fn neoforge_prism_versions_and_fallback() {
     let ep = Endpoints { neoforge_prism: format!("{}/prism", base), neoforge_meta: format!("{}/missing", base), ..Endpoints::default() };
     assert_eq!(loaders::loader_versions(&ep, "neoforge", "1.21.1").unwrap(), vec!["21.1.3", "21.1.4-beta"]);
 }
+
+#[test]
+fn forge_cross_release_pin_uses_latest_compatible_installer() {
+    use friendlauncher_core::launch::install_loader;
+    let xml = "<versions><version>26.4.1-68.0.0</version><version>1.20.1-47.4.29</version>\
+               <version>1.20.10-49.0.0</version><version>1.20.1-47.4.9</version></versions>";
+    let base = mock(HashMap::from([("/forge.xml".into(), xml.as_bytes().to_vec())]));
+    let ep = Endpoints { forge_meta: format!("{base}/forge.xml"), forge_maven: base, ..Endpoints::default() };
+    let root = tmp("forge_pin");
+    let install = |v: &str| install_loader(&root, &ep, &json!({"type":"forge","version":v}),
+        "1.20.1", std::path::Path::new("unused"), &|_| {});
+    assert_eq!(loaders::loader_versions(&ep, "forge", "1.20.1").unwrap(), ["47.4.29", "47.4.9"]);
+    // The test server intentionally provides no installers. Inspect the requested URL.
+    let err = install("68.0.0").unwrap_err();
+    assert!(err.contains("/1.20.1-47.4.29/forge-1.20.1-47.4.29-installer.jar"), "{err}");
+    assert!(install("47.4.9").unwrap_err().contains("/1.20.1-47.4.9/"));
+    assert!(install("47.4.2").unwrap_err().contains("/1.20.1-47.4.2/"));
+    let profile = root.join("versions/compatible");
+    std::fs::create_dir_all(&profile).unwrap();
+    std::fs::write(profile.join("compatible.json"), "{}").unwrap();
+    std::fs::write(root.join("loaders.json"), r#"{"forge:1.20.1:47.4.29":"compatible"}"#).unwrap();
+    assert_eq!(install("68.0.0").unwrap(), "compatible");
+}

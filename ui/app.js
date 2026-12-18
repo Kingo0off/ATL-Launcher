@@ -727,23 +727,33 @@ async function tabSettings(it, el) {
     <div style="display:flex;justify-content:flex-end"><button class="btn primary" data-act="save-settings" data-id="${esc(it.id)}${tr("\">Сохранить</button></div></section>\n    <section class=\"danger-zone\"><div><h2 class=\"sec\" style=\"margin:0\">Удалить сборку</h2><p>Вместе с мирами, модами и настройками. Это нельзя отменить.</p></div><button class=\"btn danger\" data-act=\"inst-delete\" data-key=\"","\">Save</button></div></section>\n    <section class=\"danger-zone\"><div><h2 class=\"sec\" style=\"margin:0\">Delete instance</h2><p>Along with worlds, mods and settings. This cannot be undone.</p></div><button class=\"btn danger\" data-act=\"inst-delete\" data-key=\"")}${esc(it.key)}">${ic('trash')}${tr(" Удалить</button></section></div>"," Delete</button></section></div>")}`;
   $('.danger-zone',el).insertAdjacentHTML('beforebegin',coverPanel(it));
   $('#icon-file').onchange=e=>A['icon-change'](e.target);
-  S.vp = versionPicker($('#vp'), { mc: it.mc_version, loader: it.loader });
+  versionPicker($('#vp',el), { mc: it.mc_version, loader: it.loader }, $('[data-act="save-settings"]',el));
   renderIconPicker();
 }
 
 /* ====================== выбор версий ====================== */
-function versionPicker(root, init) {
-  const st = { mc: init.mc || '', type: init.loader?.type || 'fabric', lv: init.loader?.version || '', snap: false, manual: false };
+function versionPicker(root, init, submit) {
+  const st = { mc: init.mc || '', type: init.loader?.type || 'fabric', lv: init.loader?.version || '', snap: false };
   root.innerHTML = `${tr("<label class=\"fld\"><span>Версия Minecraft</span><select id=\"vp-mc\"><option>Загружаю…</option></select><input type=\"text\" id=\"vp-mc-m\" placeholder=\"Например, 1.20.1\" hidden><small id=\"vp-mc-hint\"></small></label>\n    <label class=\"chk\"><input type=\"checkbox\" id=\"vp-snap\"> Показывать снапшоты</label>\n    <div class=\"fld\"><span>Загрузчик модов</span><div class=\"seg\" id=\"vp-ld\">","<label class=\"fld\"><span>Minecraft version</span><select id=\"vp-mc\"><option>Loading...</option></select><input type=\"text\" id=\"vp-mc-m\" placeholder=\"For example, 1.20.1\" hidden><small id=\"vp-mc-hint\"></small></label>\n    <label class=\"chk\"><input type=\"checkbox\" id=\"vp-snap\"> Show snapshots</label>\n    <div class=\"fld\"><span>Mod Loader</span><div class=\"seg\" id=\"vp-ld\">")}${['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'].map(k => `<button type="button" data-ld="${k}" class="${k === st.type ? 'on' : ''}">${LOADER_NAMES[k]}</button>`).join('')}${tr("</div></div>\n    <label class=\"fld\" id=\"vp-lv-wrap\"><span>Версия загрузчика</span><select id=\"vp-lv\"></select><input type=\"text\" id=\"vp-lv-m\" placeholder=\"Введи версию вручную\" hidden><small id=\"vp-hint\"></small><button type=\"button\" class=\"btn sm\" id=\"vp-retry\" hidden>Попробовать снова</button></label>","</div></div>\n    <label class=\"fld\" id=\"vp-lv-wrap\"><span>Mod loader version</span><select id=\"vp-lv\"></select><input type=\"text\" id=\"vp-lv-m\" placeholder=\"Enter version manually\" hidden><small id=\"vp-hint\"></small><button type=\"button\" class=\"btn sm\" id=\"vp-retry\" hidden>Try again</button></label>")}`;
   const mcSel = $('#vp-mc', root), mcMan = $('#vp-mc-m', root), mcHint = $('#vp-mc-hint', root);
   const lvSel = $('#vp-lv', root), man = $('#vp-lv-m', root), hint = $('#vp-hint', root), retry = $('#vp-retry', root);
-  let seq = 0;
+  let seq = 0, mcSeq = 0, loadingMC = false, loadingLV = false, manualTimer;
+  const incomplete = () => loadingMC || loadingLV || !st.mc ||
+    (['forge','neoforge'].includes(st.type) && !st.lv);
+  function updateSubmit() {
+    submit.disabled = incomplete();
+  }
   async function loadLV() {
+    clearTimeout(manualTimer);
+    if (loadingMC) return;
     const my = ++seq;
     man.hidden = true; lvSel.hidden = false; retry.hidden = true; hint.textContent = ''; hint.className = '';
     $('#vp-lv-wrap', root).hidden = st.type === 'vanilla';
-    if (st.type === 'vanilla') { st.lv = ''; return; }
-    if (!st.mc) { st.lv = ''; lvSel.innerHTML = tr("<option value=\"\">Сначала укажи версию Minecraft</option>","<option value=\"\">First specify your Minecraft version</option>"); lvSel.disabled = true; return; }
+    loadingLV = false;
+    if (st.type === 'vanilla') { st.lv = ''; updateSubmit(); return; }
+    if (!st.mc) { st.lv = ''; updateSubmit(); lvSel.innerHTML = tr("<option value=\"\">Сначала укажи версию Minecraft</option>","<option value=\"\">First specify your Minecraft version</option>"); lvSel.disabled = true; return; }
+    loadingLV = true;
+    updateSubmit();
     lvSel.innerHTML = tr("<option>Загружаю…</option>","<option>Loading...</option>"); lvSel.disabled = true;
     try {
       const d = await Promise.race([
@@ -756,32 +766,61 @@ function versionPicker(root, init) {
       if (!list.length) throw new Error(`${tr("Для Minecraft ","For Minecraft ")}${st.mc}${tr(" нет версий "," no versions ")}${LOADER_NAMES[st.type]}${tr(". Выбери другую версию игры или загрузчик.",". Choose a different game version or loader.")}`);
       lvSel.innerHTML = (auto ? tr("<option value=\"\">Последняя (рекомендуется)</option>","<option value=\"\">Latest (recommended)</option>") : '') + list.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
       lvSel.value = st.lv && list.includes(st.lv) ? st.lv : (auto ? '' : list[0]);
-      st.lv = lvSel.value; lvSel.disabled = false; st.manual = false;
+      if (st.type === 'forge' && st.lv && st.lv !== lvSel.value) {
+        hint.textContent = tr('Выбрана совместимая версия. Нажми «Сохранить», чтобы закрепить её.',
+          'A compatible version is selected. Save to keep it for this instance.');
+      }
+      st.lv = lvSel.value; lvSel.disabled = false;
     } catch (e) {
       if (my !== seq) return;
-      lvSel.hidden = true; man.hidden = false; man.value = st.lv; st.manual = true;
+      lvSel.hidden = true; man.hidden = false; man.value = st.lv;
       hint.textContent = e.message; hint.className = 'err-text'; retry.hidden = false;
+    } finally {
+      if (my === seq) { loadingLV = false; updateSubmit(); }
     }
   }
   async function loadMC() {
+    const current = ++mcSeq;
+    ++seq;
+    clearTimeout(manualTimer);
+    loadingMC = true;
+    mcSel.disabled = mcMan.disabled = lvSel.disabled = man.disabled = true;
+    updateSubmit();
     try {
       const d = await api('meta.mc_versions', { snapshots: st.snap });
+      if (current !== mcSeq) return;
       const list = d.versions.includes(st.mc) || !st.mc ? d.versions : [st.mc, ...d.versions];
       mcSel.innerHTML = list.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
       if (!st.mc) st.mc = list[0];
       mcSel.value = st.mc; mcSel.hidden = false; mcMan.hidden = true; mcHint.textContent = '';
     } catch (e) {
+      if (current !== mcSeq) return;
       // список недоступен (нет сети?) — даём ввести версию руками, чтобы лаунчер не вставал
       mcSel.hidden = true; mcMan.hidden = false; mcMan.value = st.mc;
       mcHint.textContent = `${tr("Не удалось загрузить список версий: ","Failed to load version list: ")}${e.message.replace(/[.\s]+$/, '')}${tr(". Введи версию вручную.",". Enter the version manually.")}`; mcHint.className = 'err-text';
     }
+    loadingMC = false;
+    mcSel.disabled = mcMan.disabled = man.disabled = false;
     loadLV();
   }
   retry.onclick = () => loadLV();
-  mcSel.onchange = () => { st.mc = mcSel.value; loadLV(); };
-  mcMan.oninput = debounce(() => { st.mc = mcMan.value.trim(); loadLV(); }, 500);
-  lvSel.onchange = () => { st.lv = lvSel.value; };
-  man.oninput = () => { st.lv = man.value.trim(); };
+  function changeMC(mc, manual) {
+    if (st.mc === mc) return;
+    st.mc = mc;
+    st.lv = man.value = '';
+    ++seq;
+    lvSel.disabled = true;
+    man.hidden = true;
+    loadingLV = true;
+    updateSubmit();
+    clearTimeout(manualTimer);
+    if (manual) manualTimer = setTimeout(loadLV, 500);
+    else loadLV();
+  }
+  mcSel.onchange = () => changeMC(mcSel.value, false);
+  mcMan.oninput = () => changeMC(mcMan.value.trim(), true);
+  lvSel.onchange = () => { st.lv = lvSel.value; updateSubmit(); };
+  man.oninput = () => { st.lv = man.value.trim(); updateSubmit(); };
   $('#vp-snap', root).onchange = e => { st.snap = e.target.checked; loadMC(); };
   $('#vp-ld', root).onclick = e => {
     const b = e.target.closest('[data-ld]'); if (!b) return;
@@ -790,12 +829,11 @@ function versionPicker(root, init) {
     loadLV();
   };
   loadMC();
-  // читаем поля в момент вызова: ручной ввод применяется с задержкой, а «Создать» могут нажать сразу
-  return {
-    get: () => ({
-      mc_version: mcMan.hidden ? st.mc : mcMan.value.trim(),
-      loader: { type: st.type, version: st.type === 'vanilla' ? '' : (man.hidden ? st.lv : man.value.trim()) },
-    }),
+  submit.readVersions = () => {
+    if (incomplete()) {
+      throw new Error(tr('Дождись загрузки и выбери версию.', 'Wait for the list to load and select a version.'));
+    }
+    return { mc_version: st.mc, loader: { type: st.type, version: st.type === 'vanilla' ? '' : st.lv } };
   };
 }
 
@@ -817,7 +855,7 @@ function drawCreate(tab) {
     return;
   }
   body.innerHTML = `${tr("<label class=\"fld\"><span>Название</span><input type=\"text\" id=\"cr-name\" placeholder=\"Например, Выживание\" maxlength=\"60\"></label>\n    <div id=\"vp\"></div>\n    <details class=\"adv\"><summary>Дополнительно</summary><div class=\"two\"><label class=\"fld\"><span>Память, МБ</span><input type=\"number\" id=\"cr-ram\" min=\"0\" step=\"256\" placeholder=\"Общая\"></label>\n    <label class=\"fld\"><span>Аргументы JVM</span><input type=\"text\" id=\"cr-jvm\"></label></div></details>\n    <div class=\"modal-foot\" style=\"padding:6px 0 10px\"><button class=\"btn\" data-act=\"modal-close\">Отмена</button><button class=\"btn primary\" data-act=\"create-go\">Создать</button></div>","<label class=\"fld\"><span>Name</span><input type=\"text\" id=\"cr-name\" placeholder=\"For example, Survival\" maxlength=\"60\"></label>\n    <div id=\"vp\"></div>\n    <details class=\"adv\"><summary>Additionally</summary><div class=\"two\"><label class=\"fld\"><span>Memory, MB</span><input type=\"number\" id=\"cr-ram\" min=\"0\" step=\"256\" placeholder=\"General\"></label>\n    <label class=\"fld\"><span>JVM Arguments</span><input type=\"text\" id=\"cr-jvm\"></label></div></details>\n    <div class=\"modal-foot\" style=\"padding:6px 0 10px\"><button class=\"btn\" data-act=\"modal-close\">Cancel</button><button class=\"btn primary\" data-act=\"create-go\">Create</button></div>")}`;
-  S.vp = versionPicker($('#vp'), { mc: '', loader: { type: 'fabric', version: '' } });
+  versionPicker($('#vp',body), { mc: '', loader: { type: 'fabric', version: '' } }, $('[data-act="create-go"]',body));
   $('#cr-name').focus();
 }
 async function importFile(file) {
@@ -2127,7 +2165,7 @@ const A = {
     const name = $('#cr-name').value.trim();
     el.disabled = true;
     try {
-      const v = S.vp.get();
+      const v = el.readVersions();
       const d = await api('instances.create', { name, ...v, ram_mb: $('#cr-ram').value, java_args: $('#cr-jvm').value });
       await refresh(); closeModal(); toast(`${tr("Сборка «","Instance \"")}${d.instance.name}${tr("» создана","» created")}`, 'ok'); goInst(d.instance.key);
     } catch (e) { toast(e.message, 'error'); el.disabled = false; }
@@ -2178,7 +2216,7 @@ const A = {
   'save-settings': async el => {
     el.disabled = true;
     try {
-      const v = S.vp.get();
+      const v = el.readVersions();
       await api('instances.update', { id: el.dataset.id, name: $('#s-name').value, ...v, ram_mb: $('#s-ram').value || 0, java_args: $('#s-jvm').value, notes: $('#s-notes').value, icon: S.ic.icon, icon_seed: S.ic.icon_seed });
       await refresh(); toast(tr("Сохранено","Saved"), 'ok'); render({ soft: true, hard: true });
     } catch (e) { toast(e.message, 'error'); } finally { el.disabled = false; }

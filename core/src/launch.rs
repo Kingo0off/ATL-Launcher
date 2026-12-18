@@ -243,13 +243,31 @@ fn profile_loader(root: &Path, ep: &Endpoints, kind: &str, mc: &str, version: &s
 fn installer_loader(root: &Path, ep: &Endpoints, kind: &str, mc: &str, version: &str, java: &Path, log: Log) -> Result<String, String> {
     crate::util::safe_name(version)?;
     let cache_path = root.join("loaders.json");
-    let key = format!("{}:{}:{}", kind, mc, version);
     let mut cache = read_json(&cache_path).unwrap_or_else(|| json!({}));
-    if let Some(c) = cache[&key].as_str() {
-        if root.join("versions").join(c).join(format!("{}.json", c)).is_file() {
-            return Ok(c.to_string());
+    let installed = |v: &str| -> Option<String> {
+        let key = format!("{kind}:{mc}:{v}");
+        let id = cache[&key].as_str()?;
+        root.join("versions").join(id).join(format!("{id}.json")).is_file().then(|| id.to_string())
+    };
+    if let Some(id) = installed(version) {
+        return Ok(id);
+    }
+    // Never contact Maven for an already installed profile. Resolve stale
+    // cross-version pins before constructing the installer URL.
+    let replacement = if kind == "forge" {
+        loaders::forge_replacement(ep, mc, version)
+    } else {
+        None
+    };
+    if let Some(build) = &replacement {
+        crate::util::safe_name(build)?;
+        log(&format!("Minecraft {mc}: Forge {version} → Forge {build}"));
+        if let Some(id) = installed(build) {
+            return Ok(id);
         }
     }
+    let version = replacement.as_deref().unwrap_or(version);
+    let key = format!("{kind}:{mc}:{version}");
     let url = if kind == "forge" {
         format!("{0}/{1}-{2}/forge-{1}-{2}-installer.jar", ep.forge_maven, mc, version)
     } else {
