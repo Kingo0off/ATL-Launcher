@@ -307,9 +307,9 @@ console.log('Friends escaping, animated covers, activity and articulated motions
 // Exercise the actual handlers, including the formerly undefined share contact.
 (async()=>{
   let dialog,joined;
-  const ui={...extras, S:{}, locals:()=>[{key:'local:sky',name:'Sky'}],modal:cfg=>{dialog=cfg},
+  const ui={...extras, S:{}, locals:()=>[{key:'local:sky',name:'Sky'}],modal:cfg=>{dialog=cfg;return {isConnected:true}},
     route:()=>({name:'network'}),toast:()=>{},confirmBox:async()=>true,
-    api:async(name,p)=>{assert.equal(name,'room.join');return {mode:'guest',code:p.code,listen_port:27654}},
+    api:async(name,p)=>{if(name==='friends.profile'){assert.equal(p.friend,true);return {name:'Example',avatar:'data:image/png;base64,AAAA',banner:'data:image/png;base64,BBBB',details:{sessions:2,seconds:3600,favorite:'Sky'}}}assert.equal(name,'room.join');return {mode:'guest',code:p.code,listen_port:27654}},
     netRun:async run=>{joined=await run()}};
   vm.createContext(ui);
   vm.runInContext(featureSource,ui);
@@ -320,6 +320,10 @@ console.log('Friends escaping, animated covers, activity and articulated motions
   assert.match(dialog.foot,/data-act="share-save"/);
   await a['friend-profile'](el);
   assert.match(dialog.body,/Example/);
+  assert.match(dialog.body,/src="data:image\/png;base64,AAAA"/);
+  assert.match(dialog.body,/src="data:image\/png;base64,BBBB"/);
+  assert.match(dialog.body,/Sky/);
+  assert.doesNotMatch(extras.friendRow('peer',{name:'Alex',online:true,avatar:'https://example.test/face.png'}),/https:/);
   await a['friend-join'](el);
   assert.equal(joined.code,'xyz');
   assert.equal(joined.listen_port,27654);

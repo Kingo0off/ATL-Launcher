@@ -1321,3 +1321,37 @@ button.toast { color:var(--text); text-align:left; pointer-events:auto; cursor:p
 .atl-monogram { width:66px; height:66px; display:grid; place-items:center; font-size:30px; font-weight:800; border-radius:18px; color:var(--frame); background:#171926; outline:3px solid var(--frame); outline-offset:3px; }
 .atl-profile-code code { display:block; margin-top:10px; overflow-wrap:anywhere; color:var(--accent-2); user-select:all; }
 #share-error:empty { display:none; }
+
+/* Network: room, invites and incoming packs share the main column. */
+#atl-invitations:empty, #atl-room-tools:empty { display:none; }
+.atl-connect { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; }
+.atl-connect input { min-width:0; flex:1 1 175px; }
+.atl-connect .btn { flex:0 1 auto; min-height:42px; }
+.atl-world details > summary { color:var(--accent-2); font-weight:600; }
+.atl-world details[open] .atl-connect { margin:12px 0 6px; }
+.atl-world .atl-my-code code { font-size:15px; }
+.atl-net-grid .atl-room-hero {
+  display:flex; align-items:center; flex-direction:row-reverse; gap:16px; justify-content:space-between;
+  background:radial-gradient(ellipse at right top,var(--accent-bg),transparent 80%),var(--s1);
+  border-color:color-mix(in srgb,var(--accent) 26%,var(--line-soft));
+}
+.atl-room-hero > svg { width:32%; max-width:175px; flex:none; color:var(--accent-2); }
+.atl-room-hero .atl-stack { gap:10px; }
+.atl-room-hero h2 { font-size:22px; line-height:1.2; margin:0; letter-spacing:-.4px; }
+.atl-room-hero p, .atl-world > p { margin:0; color:var(--muted); line-height:1.5; }
+.atl-room-hero .atl-line { margin-top:5px; }
+.atl-peer-info { min-width:0; flex-basis:135px; flex-wrap:nowrap; }
+.atl-avatar > img, .atl-monogram > img { display:block; width:100%; height:100%; border-radius:inherit; image-rendering:pixelated; }
+.atl-monogram { flex:none; }
+.atl-peer > p, .atl-peer > .hint { margin:0 0 0 53px; color:var(--muted); font-size:13px; }
+.atl-peer > .err-text { color:var(--danger); margin-left:0; }
+.atl-world .atl-my-code, .atl-roster .atl-my-code { min-width:0; }
+.atl-world .atl-my-code small { overflow-wrap:normal; }
+.atl-roster, .atl-world { gap:14px; }
+.atl-roster .atl-peer { gap:5px; }
+.atl-room-hero, .atl-world { container-type:inline-size; }
+@container (max-width:350px) {
+  .atl-room-hero > svg { display:none; }
+  .atl-connect .btn { flex-grow:1; }
+  .atl-world .atl-my-code { grid-template-columns:minmax(0,1fr); }
+}

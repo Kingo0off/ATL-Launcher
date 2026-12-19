@@ -1,6 +1,7 @@
 //! Device-to-device contacts. The transport authenticates the peer; the
 //! payload cannot claim a different identity or ask for a file by path.
 use super::*;
+use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use iroh::{
     endpoint::{presets, Connection},
     protocol::{AcceptError, ProtocolHandler, Router},
@@ -15,10 +16,15 @@ const PROFILE_LOOKUP: u8 = 2;
 // A hint to refresh over the authenticated peer connection. No code or payload
 // is accepted from a notification. Older clients still use periodic polling.
 const REFRESH: u8 = 3;
+const FRIEND_CARD: u8 = 4;
+const CARD_LIMIT: usize = 3 * 1024 * 1024;
 const LIMIT: usize = 256 * 1024;
 #[derive(Default, Debug)]
 struct Presence {
     contacts: HashSet<String>,
+    confirmed: HashSet<String>,
+    owner: String,
+    avatar: Value,
     requests: HashSet<String>,
     blocked: HashSet<String>,
     inbox: Option<PathBuf>,
@@ -117,6 +123,19 @@ impl Presence {
         };
         self.delivery.insert(id, status);
     }
+    fn friend_context(&self, id: &str) -> Option<(PathBuf, String, Value, Value)> {
+        if self.blocked.contains(id) || !self.contacts.contains(id) || !self.confirmed.contains(id)
+        {
+            return None;
+        }
+        let v = self.outgoing.get(id)?;
+        Some((
+            self.profile_dir.clone()?,
+            self.owner.clone(),
+            v["details"].clone(),
+            self.avatar.clone(),
+        ))
+    }
     fn peer(&self, id: &str) -> Option<&Value> {
         self.peers
             .get(id)
@@ -133,7 +152,25 @@ impl ProtocolHandler for Handler {
             let Ok((mut send, mut recv)) = conn.accept_bi().await else {
                 return;
             };
-            let value = match recv.read_to_end(1).await.ok().as_deref() {
+            let op = recv.read_to_end(1).await.ok();
+            let limit = if op.as_deref() == Some(&[FRIEND_CARD]) {
+                CARD_LIMIT
+            } else {
+                LIMIT
+            };
+            let value = match op.as_deref() {
+                Some([FRIEND_CARD]) => {
+                    let ctx = self.0.lock().unwrap().friend_context(&id);
+                    if let Some((dir, owner, extra, face)) = ctx {
+                        tokio::task::spawn_blocking(move || {
+                            read_card(&dir, Some((owner, extra, face)))
+                        })
+                        .await
+                        .unwrap_or_default()
+                    } else {
+                        Value::Null
+                    }
+                }
                 Some([FRIEND_REQUEST]) => self.0.lock().unwrap().reply(&id),
                 Some([REFRESH]) => {
                     let allowed = {
@@ -166,7 +203,7 @@ impl ProtocolHandler for Handler {
                 _ => return,
             };
             let bytes = value.to_string();
-            if bytes.len() <= LIMIT && send.write_all(bytes.as_bytes()).await.is_ok() {
+            if bytes.len() <= limit && send.write_all(bytes.as_bytes()).await.is_ok() {
                 let _ = send.finish();
                 let _ = send.stopped().await;
             }
@@ -241,7 +278,11 @@ impl Link {
         send.write_all(&[op]).await.ok()?;
         send.finish().ok()?;
         let bytes = recv
-            .read_to_end(if op == PROFILE_LOOKUP { 2048 } else { LIMIT })
+            .read_to_end(match op {
+                PROFILE_LOOKUP => 2048,
+                FRIEND_CARD => CARD_LIMIT,
+                _ => LIMIT,
+            })
             .await
             .ok()?;
         serde_json::from_slice::<Value>(&bytes).ok()
@@ -308,7 +349,45 @@ fn card(name: &Value, profile: &Value) -> Value {
     json!({"name":safe_text(name,32),"status":safe_text(&profile["status"],80),"frame":frame})
 }
 
+// Only small, fixed-size PNGs cross the wire. Never load a URL or path supplied by a peer.
+fn png_value(bytes: &[u8], face: bool) -> Value {
+    let (w, h, max) = if face {
+        (8u32, 8u32, 1024)
+    } else {
+        (1200, 320, 2 * 1024 * 1024)
+    };
+    if bytes.len() < 33
+        || bytes.len() > max
+        || !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+        || bytes[16..20] != w.to_be_bytes()
+        || bytes[20..24] != h.to_be_bytes()
+    {
+        return Value::Null;
+    }
+    json!(format!("data:image/png;base64,{}", B64.encode(bytes)))
+}
+
+fn checked_image(v: &Value, face: bool) -> Value {
+    let Some(s) = v
+        .as_str()
+        .and_then(|s| s.strip_prefix("data:image/png;base64,"))
+    else {
+        return Value::Null;
+    };
+    if s.len() > if face { 1500 } else { CARD_LIMIT } {
+        return Value::Null;
+    }
+    B64.decode(s)
+        .ok()
+        .map(|bytes| png_value(&bytes, face))
+        .unwrap_or_default()
+}
+
 fn public_profile(dir: &Path) -> Value {
+    read_card(dir, None)
+}
+
+fn read_card(dir: &Path, friend: Option<(String, Value, Value)>) -> Value {
     // Read the active account and its opt-in at request time, including after logout.
     let cfg = settings::load(dir);
     let selected = cfg
@@ -328,6 +407,25 @@ fn public_profile(dir: &Path) -> Value {
         return Value::Null;
     }
     let p = read_json(&dir.join("players").join(uuid).join("profile.json")).unwrap_or_default();
+    if let Some((owner, extra, face)) = friend {
+        if uuid != owner {
+            return Value::Null;
+        }
+        let mut v = card(&a["name"], &p);
+        v["avatar"] = face;
+        if p["details"] == true {
+            v["details"] = details(&extra);
+        }
+        if p["share_banner"] == true {
+            let path = dir.join("players").join(uuid).join("banner.png");
+            if path.metadata().is_ok_and(|m| m.len() <= 2 * 1024 * 1024) {
+                if let Ok(b) = std::fs::read(path) {
+                    v["banner"] = png_value(&b, false);
+                }
+            }
+        }
+        return v;
+    }
     if p["public"] != true {
         return Value::Null;
     }
@@ -360,15 +458,30 @@ impl Api {
     }
 
     pub(super) fn mark_profile_changed(&self) {
-        if let Ok(mut state) = self.friends.lock() {
+        let ids = {
+            let Ok(mut state) = self.friends.lock() else {
+                return;
+            };
             state.last = None;
-            if let Some(link) = &state.link {
-                link.data.lock().unwrap().outgoing.clear();
+            let Some(link) = &state.link else { return };
+            let mut d = link.data.lock().unwrap();
+            for v in d.outgoing.values_mut() {
+                v["details"] = Value::Null;
+            }
+            d.confirmed.clone()
+        };
+        if self.friends(&json!({})).is_ok() {
+            if let Ok(state) = self.friends.lock() {
+                if let Some(link) = &state.link {
+                    for id in ids {
+                        link.notify(&id);
+                    }
+                }
             }
         }
     }
 
-    pub(super) fn lookup_profile(&self, code: &str) -> ApiResult {
+    pub(super) fn lookup_profile(&self, code: &str, friend: bool) -> ApiResult {
         let peer = code
             .trim()
             .parse::<EndpointId>()
@@ -394,7 +507,11 @@ impl Api {
             link.rt.spawn(async move {
                 let v = timeout(
                     Duration::from_secs(14),
-                    Link::exchange(&ep, peer.into(), PROFILE_LOOKUP),
+                    Link::exchange(
+                        &ep,
+                        peer.into(),
+                        if friend { FRIEND_CARD } else { PROFILE_LOOKUP },
+                    ),
                 )
                 .await;
                 let _ = tx.send(v.ok().flatten());
@@ -409,6 +526,11 @@ impl Api {
             return Err("PROFILE_PRIVATE".into());
         }
         let mut profile = card(&v["name"], &v);
+        if friend {
+            profile["details"] = details(&v["details"]);
+            profile["avatar"] = checked_image(&v["avatar"], true);
+            profile["banner"] = checked_image(&v["banner"], false);
+        }
         profile["id"] = json!(peer.to_string());
         Ok(profile)
     }
@@ -569,16 +691,33 @@ impl Api {
             }
         }
         let contacts = cfg["contacts"].as_object().unwrap();
+        let acc = self.current_account().unwrap_or_default();
+        let owner = popt(&acc, "uuid");
+        let (avatar, face_changed) = {
+            let mut d = data.lock().unwrap();
+            let switched = owner != d.owner;
+            let next = if !owner.is_empty() && p["avatar_owner"] == owner {
+                checked_image(&p["avatar"], true)
+            } else if switched {
+                Value::Null
+            } else {
+                d.avatar.clone()
+            };
+            let updated = switched || d.avatar != next;
+            d.owner = owner.to_string();
+            d.avatar = next.clone();
+            (next, updated)
+        };
         let initial = state.last.is_none();
         let now = Instant::now();
         if changed
+            || face_changed
             || !op.is_empty()
             || state
                 .last
                 .is_none_or(|t| t.elapsed() >= Duration::from_secs(15))
         {
             state.last = Some(now);
-            let acc = self.current_account().unwrap_or_default();
             let profile = self.profile_data();
             let summary = self.friend_details(&acc, &profile);
             let active = self.run.tasks.lock().ok().and_then(|m| {
@@ -602,6 +741,7 @@ impl Api {
                 payload["playing"] = json!(playing);
                 payload["room"] = json!(state.invites.get(id));
                 if c["confirmed"] == true {
+                    payload["avatar"] = avatar.clone();
                     payload["details"] = details(&summary);
                     if let Some(pack) = pack {
                         if pack.to_string().len() <= LIMIT - 8192 {
@@ -614,6 +754,11 @@ impl Api {
             state.packs.retain(|k, _| used.contains(k));
             {
                 let mut d = data.lock().unwrap();
+                d.confirmed = contacts
+                    .iter()
+                    .filter(|(_, c)| c["confirmed"] == true)
+                    .map(|(id, _)| id.clone())
+                    .collect();
                 d.contacts = contacts.keys().cloned().collect();
                 d.blocked = cfg["blocked"]
                     .as_object()
@@ -655,7 +800,7 @@ impl Api {
             let delivery = d.delivery.get(id).copied().unwrap_or("sending");
             list.insert(id,json!({"alias":c["alias"],"confirmed":c["confirmed"] == true || online.is_some(),
               "delivery":delivery, "online":online.is_some(),"name":safe_text(&v["name"],32),
-              "frame":card(&v["name"],v)["frame"],"details":details(&v["details"]),
+              "avatar":checked_image(&v["avatar"], true), "frame":card(&v["name"],v)["frame"],"details":details(&v["details"]),
               "status":safe_text(&v["status"],80),"playing":safe_text(&v["playing"],80),"room":room,"pack":pack,
               "installed":installed,"share_error":share_error,"share":c["share"],"invited":state.invites.contains_key(id)}));
         }
@@ -780,6 +925,18 @@ mod tests {
         let reply = data.lock().unwrap().reply(&peer);
         assert_eq!(reply["details"]["favorite"], "Night Sky");
         assert_eq!(reply["pack"]["name"], "Night Sky");
+        let saved = api
+            .player_call(
+                "profile.visibility",
+                &json!({"public":false,"details":false}),
+            )
+            .unwrap();
+        assert_eq!(saved["profile"]["favorite"], key);
+        assert_eq!(saved["profile"]["status"], "hello");
+        assert!(public_profile(&dir).is_null());
+        let reply = data.lock().unwrap().reply(&peer);
+        assert!(reply["details"].is_null());
+        assert_eq!(reply["pack"]["name"], "Night Sky");
         assert!(super::super::sync_pack::validated(&reply["pack"]).is_ok());
         api.friends(&json!({"op":"share","id":peer,"key":""}))
             .unwrap();
@@ -878,7 +1035,55 @@ mod tests {
                 );
             }
             assert_eq!(read().await["pack"]["name"], "My pack");
+            let open_card = || async {
+                timeout(
+                    Duration::from_secs(8),
+                    Link::exchange(&guest, address.clone(), FRIEND_CARD),
+                )
+                .await
+                .unwrap()
+                .unwrap()
+            };
+            assert!(open_card().await.is_null());
+            let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+            png.extend(1200u32.to_be_bytes());
+            png.extend(320u32.to_be_bytes());
+            png.resize(40, 0);
+            std::fs::write(dir.join("players/abc/banner.png"), &png).unwrap();
+            let banner = png_value(&png, false);
+            assert!(banner.is_string());
+            assert!(checked_image(&banner, true).is_null());
+            assert!(checked_image(&json!("https://example.org/photo"), false).is_null());
+            png[16..20].copy_from_slice(&8u32.to_be_bytes());
+            png[20..24].copy_from_slice(&8u32.to_be_bytes());
+            let face = png_value(&png, true);
+            {
+                let mut s = state.lock().unwrap();
+                s.confirmed.insert(id.clone());
+                s.owner = "abc".into();
+                s.avatar = face.clone();
+                s.outgoing.get_mut(&id).unwrap()["details"] =
+                    json!({"favorite":"Sky","seconds":300,"sessions":2});
+            }
+            assert!(open_card().await["banner"].is_null());
+            let write =
+                |v| crate::util::write_json(&dir.join("players/abc/profile.json"), &v).unwrap();
+            write(json!({"share_banner":true,"details":true,"public":true}));
+            let v = open_card().await;
+            assert_eq!(v["avatar"], face);
+            assert_eq!(v["banner"], banner);
+            assert_eq!(v["details"]["favorite"], "Sky");
+            assert!(v["room"].is_null() && v["pack"].is_null());
+            assert!(read().await["banner"].is_null());
+            assert_eq!(
+                lookup().await,
+                json!({"name":"Mira","frame":"violet","status":""})
+            );
+            write(json!({"share_banner":false,"details":false}));
+            let v = open_card().await;
+            assert!(v["banner"].is_null() && v["details"].is_null());
             state.lock().unwrap().contacts.remove(&id);
+            assert!(open_card().await.is_null());
             assert_eq!(read().await, json!("queued"));
             router.shutdown().await.unwrap();
             guest.close().await;

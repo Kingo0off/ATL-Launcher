@@ -696,7 +696,15 @@ impl Api {
             "skinurl" => {
                 // Текущий скин аккаунта через лаунчер, чтобы страница не ходила на чужие сайты.
                 let png = (|| -> Option<Vec<u8>> {
-                    let acc = self.ms_account(p["uuid"].as_str()?).ok()?;
+                    let uuid = p["uuid"].as_str()?;
+                    if let Some(a) = accounts::load(&self.dir).iter().find(|a| a["uuid"] == uuid && a["type"] == "ely") {
+                        let name = a["name"].as_str()?;
+                        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)) {
+                            return None;
+                        }
+                        return crate::net::get_bytes(&format!("https://skinsystem.ely.by/skins/{name}.png"), 2_097_152).ok();
+                    }
+                    let acc = self.ms_account(uuid).ok()?;
                     let prof = crate::skins::profile(&self.endpoints, &acc).ok()?;
                     let url = prof["skin_url"].as_str().filter(|u| !u.is_empty())?;
                     crate::skins::fetch_texture(url).ok()
@@ -713,9 +721,9 @@ impl Api {
     pub fn call(&self, name: &str, p: &Value) -> ApiResult {
         match name {
             "friends" => self.friends(p),
-            "friends.profile" => self.lookup_profile(pstr(p,"id")?),
+            "friends.profile" => self.lookup_profile(pstr(p,"id")?, p["friend"] == true),
             "sync.install" => self.sync_install(p),
-            "profile" | "profile.save" | "cover.clear" => self.player_call(name,p),
+            "profile" | "profile.visibility" | "profile.save" | "cover.clear" => self.player_call(name,p),
             "doctor" => self.diagnose(pstr(p,"key")?),
             "doctor.start" | "doctor.cancel" | "doctor.status" => self.search_call(name,p),
             "state" => {

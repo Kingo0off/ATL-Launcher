@@ -61,7 +61,7 @@ impl Api {
             return json!({});
         };
         let v = read_json(&dir.join("profile.json")).unwrap_or_default();
-        json!({"status":popt(&v,"status"),"frame":popt(&v,"frame"),"favorite":popt(&v,"favorite"),"banner":dir.join("banner.png").exists(),"public":v["public"]==true,"details":v["details"]==true})
+        json!({"status":popt(&v,"status"),"frame":popt(&v,"frame"),"favorite":popt(&v,"favorite"),"banner":dir.join("banner.png").exists(),"public":v["public"]==true,"details":v["details"]==true,"share_banner":v["share_banner"]==true})
     }
     /// Only aggregates and a display name may leave this device with consent.
     pub(super) fn friend_details(&self, account: &Value, profile: &Value) -> Value {
@@ -112,14 +112,27 @@ impl Api {
             };
             crate::util::write_json(
                 &dir.join("profile.json"),
-                &json!({"status":status,"favorite":favorite,"frame":frame,"public":p["public"]==true,"details":p["details"]==true}),
+                &json!({"status":status,"favorite":favorite,"frame":frame,"public":p["public"]==true,"details":p["details"]==true,"share_banner":p["share_banner"]==true}),
             )
             .map_err(|e| e.to_string())?;
             if p["clear"] == true && dir.join("banner.png").exists() {
                 fs::remove_file(dir.join("banner.png")).map_err(|e| e.to_string())?;
             }
         }
-        if op == "profile.save" {
+        if op == "profile.visibility" {
+            let path = dir.join("profile.json");
+            let mut profile = read_json(&path).unwrap_or_else(|| json!({}));
+            if !profile.is_object() {
+                return Err("Invalid profile".into());
+            }
+            for key in ["public", "details", "share_banner"] {
+                if p[key].is_boolean() {
+                    profile[key] = p[key].clone();
+                }
+            }
+            crate::util::write_json(&path, &profile).map_err(|e| e.to_string())?;
+        }
+        if matches!(op, "profile.save" | "profile.visibility") {
             self.mark_profile_changed();
         }
         let _g = self.run.stats.lock();

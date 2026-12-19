@@ -14,7 +14,20 @@ use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 
 pub const ALPN: &[u8] = b"friendlauncher/mc-tunnel/1";
-pub const LAN_GROUP: &str = "224.0.2.60:4445";
+// Minecraft listens on UDP 4445. Deliver directly to the guest's own game:
+// multicast loopback depends on the active network adapter and can produce
+// duplicate entries or expose a private tunnel to other LAN users.
+const LAN_PORT: u16 = 4445;
+
+async fn advertise(port: u16, destination: u16) -> std::io::Result<()> {
+    let sock = tokio::net::UdpSocket::bind(("127.0.0.1", 0)).await?;
+    let msg = format!("[MOTD]ATL • Комната друзей[/MOTD][AD]{port}[/AD]");
+    loop {
+        // The game can start or enter Multiplayer long after the tunnel opens.
+        let _ = sock.send_to(msg.as_bytes(), ("127.0.0.1", destination)).await;
+        tokio::time::sleep(Duration::from_millis(1000)).await;
+    }
+}
 
 /// Порт открытого для сети мира по строкам журнала игры (последнее упоминание).
 pub fn detect_port(lines: &[String]) -> Option<u16> {
@@ -212,9 +225,9 @@ pub fn join(code: &str) -> Result<Active, String> {
                 ))
             }
         };
-        let listener = match TcpListener::bind(("0.0.0.0", 25565)).await {
+        let listener = match TcpListener::bind(("127.0.0.1", 25565)).await {
             Ok(l) => l,
-            Err(_) => TcpListener::bind(("0.0.0.0", 0)).await.map_err(|e| format!("Не удалось открыть локальный порт: {}", e))?,
+            Err(_) => TcpListener::bind(("127.0.0.1", 0)).await.map_err(|e| format!("Не удалось открыть локальный порт: {}", e))?,
         };
         let port = listener.local_addr().map(|a| a.port()).unwrap_or(0);
         info2.listen_port.store(port, Ordering::Relaxed);
@@ -223,7 +236,11 @@ pub fn join(code: &str) -> Result<Active, String> {
         let c2 = conn.clone();
         tokio::spawn(async move {
             loop {
-                let (tcp, _) = match listener.accept().await {
+                let accepted = tokio::select! {
+                    _ = c2.closed() => break,
+                    result = listener.accept() => result,
+                };
+                let (tcp, _) = match accepted {
                     Ok(x) => x,
                     Err(_) => break,
                 };
@@ -235,22 +252,16 @@ pub fn join(code: &str) -> Result<Active, String> {
                 });
             }
         });
-        // Объявление «мира в локальной сети»: Minecraft сам покажет его в «Сетевой игре».
-        tokio::spawn(async move {
-            let sock = match tokio::net::UdpSocket::bind("0.0.0.0:0").await {
-                Ok(s) => s,
-                Err(_) => return,
-            };
-            let msg = format!("[MOTD]Комната друзей[/MOTD][AD]{}[/AD]", port);
-            loop {
-                let _ = sock.send_to(msg.as_bytes(), LAN_GROUP).await;
-                tokio::time::sleep(Duration::from_millis(1500)).await;
-            }
-        });
         let info3 = info2.clone();
         tokio::spawn(async move {
             let _ep = ep;
-            conn.closed().await;
+            tokio::select! {
+                _ = conn.closed() => (),
+                Err(_) = advertise(port, LAN_PORT) => {
+                    info3.set_status("direct");
+                    conn.closed().await;
+                }
+            }
             info3.set_error("Связь с хостом потеряна. Нажми «Выйти» и подключись снова.");
             info3.set_status("lost");
         });
@@ -259,3 +270,22 @@ pub fn join(code: &str) -> Result<Active, String> {
     Ok(Active { mode: "guest", code: code.trim().to_string(), info, rt: Some(rt) })
 }
 
+
+#[cfg(test)]
+mod discovery {
+    #[test]
+    fn guest_announces_the_actual_forwarded_port_locally() {
+        super::runtime().unwrap().block_on(async {
+            let game = tokio::net::UdpSocket::bind("0.0.0.0:0").await.unwrap();
+            let sender = tokio::spawn(super::advertise(37621, game.local_addr().unwrap().port()));
+            for _ in 0..2 {
+                let mut buf = [0; 1024];
+                let (n, src) = tokio::time::timeout(std::time::Duration::from_secs(3), game.recv_from(&mut buf))
+                    .await.unwrap().unwrap();
+                assert!(src.ip().is_loopback());
+                assert_eq!(&buf[..n], "[MOTD]ATL • Комната друзей[/MOTD][AD]37621[/AD]".as_bytes());
+            }
+            sender.abort();
+        });
+    }
+}
